@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Teste do Whisper</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0A1D2E"><link rel="icon" href="./icon.svg">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Inter:wght@400;600&display=swap">
+<style>:root{color-scheme:dark;--ink:#E9EEF3;--soft:#A9BACA;--field:#12293D;--hot:#E9A583}*{box-sizing:border-box;min-width:0}body{margin:0;background:#0A1D2E;color:var(--ink);font:16px/1.55 Inter,Calibri,sans-serif}
+header,main{max-width:760px;margin:auto;padding:16px}header{font:italic 500 27px/1 "Cormorant Garamond",Georgia,serif;display:flex;gap:10px;align-items:center;border-bottom:1px solid #28425A}
+h1{font:italic 500 38px/1.05 "Cormorant Garamond",Georgia,serif;margin:20px 0 12px}p{margin:0 0 14px}a{color:var(--hot)}.soft{color:var(--soft)}.say{font-size:24px;line-height:1.35;min-height:2.7em}
+button{font:600 16px Inter,sans-serif;min-height:48px;padding:10px 18px;border-radius:4px;border:1px solid var(--soft);background:none;color:var(--ink)}button.go{background:var(--hot);border-color:var(--hot);color:#0A1D2E}button:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.box{background:var(--field);border-radius:4px;padding:14px;margin:14px 0;overflow-wrap:anywhere;white-space:pre-line}</style></head><body>
+<header><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 5h24v16H13l-6 6v-6H3z" fill="none" stroke="#E9EEF3" stroke-width="2"/><path d="M9 13h2M14 10v6M19 13h2" stroke="#E9A583" stroke-width="2.4"/></svg>inglês.</header>
+<main><h1>O Whisper entende melhor a sua voz?</h1>
+<p>São as mesmas 12 frases. O modelo roda no aparelho: o áudio não sai dele. Só o arquivo do modelo é baixado, uma vez. Use Wi‑Fi.</p>
+<div class="row" id="pick"></div><p id="st" class="soft" role="status"></p>
+<div id="test" hidden><p class="soft" id="n"></p><p class="say" id="s" lang="en"></p><div class="row"><button class="go" id="rec">Gravar</button></div><div class="box" id="out" aria-live="polite">A transcrição aparece aqui.</div></div>
+<div id="end" hidden><div class="box" id="sum"></div><div class="row"><button class="go" id="cp">Copiar resultado</button><button id="again">Testar o outro modelo</button></div></div>
+<p><a href="./index.html">Voltar ao treino</a></p></main>
+<script type="module">
+import{norm}from'./facts.js';import{wilson}from'./engine.js';
+const $=i=>document.getElementById(i),S=["We need a big sheet of paper for the list.","The audit team asked for three more documents.","I worked on this project last week.","Could you walk me through the budget?","She lives near the old bridge.","Is the deadline this Thursday or next Tuesday?","There's a small risk, but we can manage it.","He didn't bring the receipt, so I paid in cash.","The debt went up because sales were slow.","I'd rather leave at eight and avoid the traffic.","What did they think about the new design?","My sister bought a red bag at the market."];
+const M={base:['onnx-community/whisper-base','Modelo base (cerca de 75 MB)'],small:['onnx-community/whisper-small','Modelo maior (cerca de 240 MB, mais lento)']};
+const words=t=>norm(t).trim().split(' ').filter(Boolean);
+function dist(a,b){a=words(a);b=words(b);let r=[...Array(b.length+1).keys()];a.forEach((x,i)=>{let p=r[0];r[0]=i+1;b.forEach((y,j)=>{const q=r[j+1];r[j+1]=Math.min(q+1,r[j]+1,p+(x!==y));p=q})});return r[b.length]}
+let w,key,i=0,res=[],rec=null,busy=false;
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!self.crossOriginIsolated&&!sessionStorage.getItem('iso')){sessionStorage.setItem('iso','1');location.reload()}}).catch(()=>{})}
+function worker(){w=new Worker('./whisper-worker.js',{type:'module'});w.onerror=()=>fail('Não consegui carregar o Whisper. Confira a internet e recarregue a página.');
+ w.onmessage=({data:d})=>{if(d.type==='load')$('st').textContent=`Baixando: ${(d.loaded/1e6).toFixed(0)} de ${(d.total/1e6).toFixed(0)} MB`;
+  if(d.type==='ready'){$('st').textContent=`Pronto no aparelho, ${self.crossOriginIsolated?'com vários núcleos':'com um núcleo'}.`;$('test').hidden=false;next()}
+  if(d.type==='error')fail('O modelo falhou: '+d.message);
+  if(d.type==='text'){busy=false;$('rec').disabled=false;if(!d.text||/^[\[(].*[\])]$/.test(d.text)){$('out').textContent='Não captei fala. Grave de novo; esta tentativa não conta.';return}
+   res.push({s:S[i],heard:d.text,n:words(S[i]).length,err:dist(S[i],d.text),ms:d.ms,audio:d.id});$('out').textContent=`${d.text}\n${(d.ms/1000).toFixed(1).replace('.',',')} s para transcrever`;i++;next()}}}
+function fail(t){busy=false;$('st').textContent=t;$('rec').disabled=false;[...$('pick').children].forEach(b=>b.disabled=false)}
+function start(k){key=k;i=0;res=[];$('end').hidden=true;$('test').hidden=true;$('st').textContent='Preparando…';[...$('pick').children].forEach(b=>b.disabled=true);if(!w)worker();w.postMessage({model:M[k][0]})
+ }
+function next(){if(i<S.length){$('n').textContent=`Frase ${i+1} de ${S.length}`;$('s').textContent=S[i];return}
+ $('test').hidden=true;$('end').hidden=false;const n=res.reduce((a,x)=>a+x.n,0),ok=res.reduce((a,x)=>a+Math.max(0,x.n-x.err),0),[a,b]=wilson(ok/1.5,n/1.5),pc=x=>Math.round(x*100)+'%',sp=res.reduce((a,x)=>a+x.ms,0)/1000,au=res.reduce((a,x)=>a+x.audio,0);
+ $('sum').textContent=[`Whisper ${key}: ${ok} de ${n} palavras, ${pc(ok/n)} (provável entre ${pc(a)} e ${pc(b)})`,`Tempo: ${sp.toFixed(0)} s para ${au.toFixed(0)} s de áudio, ${self.crossOriginIsolated?'vários núcleos':'um núcleo'}, ${/Android/.test(navigator.userAgent)?'Android':'computador'}`,...res.filter(x=>x.err).map(x=>`• ${x.s} → ${x.heard}`)].join('\n');
+ try{localStorage.setItem('ingles.whisper.'+key,$('sum').textContent)}catch{}}
+for(const k in M){const b=document.createElement('button');b.textContent=M[k][1];b.className=k==='base'?'go':'';b.onclick=()=>start(k);$('pick').append(b)}
+$('again').onclick=()=>start(key==='base'?'small':'base');
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('sum').textContent);$('cp').textContent='Copiado'}catch{getSelection().selectAllChildren($('sum'))}};
+$('rec').onclick=async()=>{if(busy)return;if(rec){rec.stop();return}
+ let str;try{str=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})}catch{$('out').textContent='Libere o microfone para este site e tente de novo.';return}
+ const parts=[];rec=new MediaRecorder(str);const lim=setTimeout(()=>rec?.stop(),25000);rec.ondataavailable=e=>parts.push(e.data);
+ rec.onstop=async()=>{clearTimeout(lim);str.getTracks().forEach(t=>t.stop());rec=null;busy=true;$('rec').textContent='Gravar';$('rec').disabled=true;$('out').textContent='Transcrevendo no aparelho…';
+  try{const c=new AudioContext({sampleRate:16000}),buf=await c.decodeAudioData(await new Blob(parts).arrayBuffer());c.close();const a=buf.getChannelData(0).slice();w.postMessage({model:M[key][0],audio:a,id:buf.duration},[a.buffer])}catch{busy=false;$('rec').disabled=false;$('out').textContent='Não consegui ler a gravação. Tente de novo.'}};
+ rec.start();$('rec').textContent='Terminei';$('out').textContent='Gravando…'};
+</script></body></html>
