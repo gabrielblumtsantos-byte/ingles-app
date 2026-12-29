@@ -4,6 +4,8 @@ const V='go|do|make|buy|speak|see|send|finish|explain|get|be|have|take|learn|und
 const R=(id,rx,fix,why)=>({id,re:new RegExp(rx,'i'),fix,why});
 export const RULES=[
 R('idade',"\\bi have (\\d+|twenty|thirty|forty)([- ]\\w+)? years?(?: old\\b|(?=[ .]*$))",(m,n,x)=>`I'm ${n}${x||''} years old`,'Em português a gente “tem” anos. Em inglês a pessoa “é” a idade: I am 30.'),
+R('how-long',"\\bhow (?:(?:do|does|is) long(?: (?:is it|does it take|it takes?|takes?|it))?|much time (?:it takes?|is it|takes?))\\b",()=>'how long does it take','How long anda junto. A pergunta “quanto tempo leva” é um bloco pronto: how long does it take?'),
+R('can-sem-verbo',"\\bi (can|can'?t) (?:my )+(\\w+)",(m,c,n)=>`I ${c} change my ${n}`,'Depois de can falta o verbo da ação, como change (mudar). Para pedir com educação: I’d like to change my room.'),
 R('people-is',"\\bpeople (is|was|has|needs|wants|goes)\\b",(m,v)=>'people '+{is:'are',was:'were',has:'have',needs:'need',wants:'want',goes:'go'}[v.toLowerCase()],'“A pessoa/a gente” é singular em português, mas people é plural: pessoas.'),
 R('dont-3a',"\\b(he|she|it) don'?t\\b",(m,p)=>p+" doesn't",'Com he, she e it, o auxiliar muda: doesn’t. O português não usa auxiliar, por isso escapa.'),
 R('s-3a',"(?<!\\b(?:did|does|do|can|could|will|would|should|must|may|might|let|make|if|that|have|has|when|and) )\\b(he|she) (go|have|need|want|work|like|live|know|take|make|get|come|say|think)\\b",(m,p,v)=>p+' '+({go:'goes',have:'has'}[v.toLowerCase()]||v+'s'),'No presente, he e she pedem -s no verbo. É a única pessoa que muda, então é fácil esquecer.'),

@@ -1,4 +1,4 @@
-import*as E from'./engine.js';import{BANK,THEMES}from'./bank.js';import{makeCard,check,TEMPLATES}from'./facts.js';import{LESSONS,PLACEMENT,PASS,LEVEL_NAMES,levelOf,nextLesson}from'./lessons.js';import{correct,missing,RULES}from'./correct.js';
+import*as E from'./engine.js';import{BANK,THEMES,THEME_MODELS}from'./bank.js';import{makeCard,check,TEMPLATES}from'./facts.js';import{LESSONS,PLACEMENT,PASS,LEVEL_NAMES,levelOf,nextLesson}from'./lessons.js';import{correct,missing}from'./correct.js';import{getKey,setKey,review as aiReview,reason}from'./ai.js';
 import{openStore,today}from'./store.js';import{listen,say,stopAll,why,canListen}from'./voice.js';
 const app=document.getElementById('app'),byId=Object.fromEntries(BANK.map(b=>[b.id,b])),pct=x=>Math.round(x*100)+'%';
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
@@ -85,7 +85,7 @@ async function session(min){
   if(learn){if(!await lesson(les,before,shown,speak)||mine!==token)return}
   const back=due.filter(i=>!shown.has(i));
   for(let i=0;i<back.length;i++){await reviewItem(back[i],`Revisão ${i+1} de ${back.length}`,shown,speak);if(mine!==token)return}
-  if(min>5||!learn){await rounds(min===5?[60]:min===15?[60,45]:[90,60,45],shown,speak,learn?les.talk:null);if(mine!==token)return}
+  if(min>5||!learn){await rounds(min===5?[60]:min===15?[60,45]:[90,60,45],shown,speak,learn?les:null);if(mine!==token)return}
   const cards=min===25?1:min===15&&(!learn||st.sessions.length%2)?1:0;
   for(let i=0;i<cards;i++){await factCard(shown,speak);if(mine!==token)return}
   store.add('session',{minutes:Math.max(1,Math.round((Date.now()-t0)/6e4)),spoken:speak.s});busy=false;
@@ -114,16 +114,28 @@ function spotted(text,shown,context){const t=text.replace(/[’`]/g,"'"),got=[];
   for(const b of BANK)if(b.re.test(t)&&!shown.has(b.id)){if(!store.state.items[b.id])store.add('add',{item:b.id,start:'recall'});store.add('try',{item:b.id,level:'spontaneous',result:'ok',context});shown.add(b.id);got.push(b)}
   return got}
 
-async function rounds(times,shown,speak,topic){
+// Depois da fala livre: frases da lição, correção e um exemplo de resposta.
+function feedback(text,theme,model,les){const box=h('div'),rules=()=>fixes(text),used=les?les.items.map(i=>byId[i]).map(b=>[b,b.re.test(text.replace(/[’`]/g,"'"))]):[];
+  const miss=used.filter(x=>!x[1]).map(x=>x[0]),hit=used.filter(x=>x[1]).map(x=>x[0]);
+  const parts=[hit.length?p('Você usou da lição: '+hit.map(b=>b.target).join(' ')):'',...(miss.length?[h('h2',{textContent:'Faltou da lição'}),...miss.map(b=>h('div',{className:'fix'},h('p',{},h('mark',{textContent:b.target})),p(b.mean,'soft'),p(b.tip,'soft'),row(btn('Ouvir',()=>say(b.target)))))]:[])];
+  const fallback=note=>box.replaceChildren(...rules(),note?p(note,'soft'):'');
+  if(getKey()){box.append(p('Corrigindo a sua fala…','soft'));aiReview(text,theme,levelOf(store.state.events)).then(a=>{box.replaceChildren(h('h2',{textContent:'O que você quis dizer'}),h('p',{className:'text',textContent:a.melhor}),row(btn('Ouvir',()=>say(a.melhor,.9))),
+      ...(a.erros.length?[h('h2',{textContent:'O que acertar'}),...a.erros.map(x=>h('div',{className:'fix'},h('p',{},h('s',{textContent:x.disse}),' → ',h('mark',{textContent:x.certo})),p(x.porque,'soft')))]:[p('Nenhum erro importante nesta fala.')]),p('Correção feita por IA. Ela pode errar e não conta no seu progresso.','soft'))},e=>fallback(reason(e)))}
+  else fallback(correct(text).length?'':'Para corrigir a frase inteira, ligue a correção por IA em Progresso. É grátis.');
+  return[box,...parts,...(model?[h('h2',{textContent:'Um exemplo de resposta'}),h('p',{className:'text',textContent:model}),row(btn('Ouvir',()=>say(model,.9)))]:[])]}
+
+async function rounds(times,shown,speak,les){const topic=les?.talk;
   // Prefere um tema que crie a necessidade de um item já pronto para uso livre, sem avisar.
   const ready=E.dueItems(store.state.items,today()).filter(([k,v])=>v.frontier==='spontaneous'&&!shown.has(k)).map(([k])=>byId[k])[0];
-  const n=store.state.talks.length,theme=topic||(ready?ready.s[n%3]+' Dê detalhes e diga o que vai fazer.':THEMES[n%THEMES.length]),ctx='fala-'+today()+'-'+n;let prev='';
+  const n=store.state.talks.length,theme=topic||(ready?ready.s[n%3]+' Dê detalhes e diga o que vai fazer.':THEMES[n%THEMES.length]),ctx='fala-'+today()+'-'+n,model=les?les.model:ready?ready.target:THEME_MODELS[n%THEMES.length],easy=levelOf(store.state.events)===1;let prev='';
   for(let i=0;i<times.length;i++)await wait(next=>{const foot=h('div');
     show(p(times.length>1?`Rodada ${i+1} de ${times.length}`:'Fala livre','soft'),h('h2',{textContent:i?'De novo, com menos tempo':'Fale sem preparar'}),p(theme,'say'),
       i?p('Mesma mensagem, menos pausas. Não precisa correr. Escolha um ponto para dizer melhor.'):p('Travou? Diga com outras palavras e siga. Ninguém interrompe.'),
+      les&&easy&&!i?[p('Pode usar estas frases:','soft'),h('ul',{},les.items.map(x=>h('li',{textContent:byId[x].target+' — '+byId[x].mean})))]:null,
+      prev&&easy?h('details',{},h('summary',{textContent:'Espiar o exemplo'}),h('p',{className:'text',textContent:model})):null,
       prev?h('details',{},h('summary',{textContent:'Ver o que foi transcrito antes'}),p(prev)):null,
       mic('Começar',{max:times[i],timer:true,onDone(r,b){b.disabled=true;speak.s+=r.seconds;prev=r.text;const got=spotted(r.text,shown,ctx);store.add('talk',{round:i+1,seconds:r.seconds,words:r.text.split(/\s+/).length,theme,heard:r.text});
-        foot.replaceChildren(...[got.length?p('Você usou sem ninguém pedir: '+got.map(x=>x.target.replace(/[.?]$/,'')).join('; ')+'.'):null,...(correct(r.text).length?fixes(r.text):[p('Não achei nenhum dos erros que sei reconhecer. Isso não garante que está tudo certo: ainda são '+RULES.length+' tipos de erro.')]),row(btn(i<times.length-1?'Próxima rodada':'Continuar',next,true))].filter(Boolean))}}),foot,row(btn('Pular',next)))})}
+        foot.replaceChildren(...[got.length?p('Você usou sem ninguém pedir: '+got.map(x=>x.target.replace(/[.?]$/,'')).join('; ')+'.'):null,...feedback(r.text,theme,model,les),row(btn(i<times.length-1?'Próxima rodada':'Continuar',next,true))].filter(Boolean))}}),foot,row(btn('Pular',next)))})}
 
 function factCard(shown,speak){return wait(next=>{
   const n=store.state.cards.length,c=makeCard(TEMPLATES[n%TEMPLATES.length]),ul=h('ul',{},c.facts.map(f=>h('li',{textContent:f.label}))),foot=h('div');
@@ -131,6 +143,11 @@ function factCard(shown,speak){return wait(next=>{
     mic('Falar',{max:120,timer:true,onDone(r,b){b.disabled=true;speak.s+=r.seconds;const got=check(c,r.text),ok=got.filter(Boolean).length;spotted(r.text,shown,'ficha-'+today()+'-'+n);
       store.add('card',{kind:c.kind,ok,total:8,missed:c.facts.filter((_,i)=>!got[i]).map(f=>f.label),heard:r.text});[...ul.children].forEach((l,i)=>l.className=got[i]?'ok':'no');
       foot.replaceChildren(p(`Chegaram ${ok} de 8 fatos.`),ok<8?p('O traço significa “não confirmado”: pode ter sido a fala, o reconhecedor ou uma forma que a regra não previu.'):'',...fixes(r.text),h('h2',{textContent:'Uma forma de dizer'}),h('p',{className:'text',textContent:c.sample}),row(btn('Ouvir',()=>say(c.sample,.9)),btn('Continuar',next,true)))}}),foot,row(btn('Pular',next)))})}
+
+function aiPanel(){const on=getKey(),inp=h('input',{type:'password',autocomplete:'off',ariaLabel:'Chave gratuita do Google AI Studio',placeholder:'Cole a chave aqui'}),msg=p('','soft');msg.ariaLive='polite';
+  const save=async()=>{const k=inp.value.trim();if(!k)return;msg.textContent='Testando…';try{const a=await aiReview('I has a dog','Fale do seu animal.',1,k);setKey(k);progress();alert('Funcionou. A IA corrigiu a frase de teste para: '+a.melhor)}catch(e){msg.textContent=reason(e)+(e.message==='limite'?' A chave não foi salva; tente mais tarde.':'')}};
+  return[h('h2',{textContent:'Correção por IA'}),...(on?[p('Ligada neste aparelho. O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele.'),row(btn('Desligar e apagar a chave',()=>{setKey('');progress()}))]:[
+    p('Corrige a fala inteira e explica o porquê. Usa o plano gratuito do Google.'),h('details',{},h('summary',{textContent:'Ligar agora'}),h('ol',{},h('li',{},'Abra o ',h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener',textContent:'Google AI Studio',style:'color:var(--hot)'}),' com a sua conta Google.'),h('li',{textContent:'Crie uma chave e copie. Não ative cobrança nem cadastre cartão.'}),h('li',{textContent:'Cole aqui. Ela fica só neste aparelho.'})),inp,row(btn('Testar e ligar',save,true)),msg,p('O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele. Fale só de situações inventadas.','soft')),])]}
 
 function progress(){
   const s=store.state,names={recall:'Lembra',guided:'Usa quando pedem',spontaneous:'Usa sem aviso'},items=Object.values(s.items),since=E.plus(today(),-27),ses=s.sessions.filter(x=>x.day>=since);
@@ -146,6 +163,7 @@ function progress(){
     items.length?[...Object.entries(names).reverse().map(([l,t])=>bar(t,count(l))),bar('Ainda sem prova',none)]:p('Faça a primeira sessão para começar o mapa.'),
     p('Cada degrau pede duas provas em dias diferentes. “Usa sem aviso” pede 7 dias entre elas.','soft'),
     h('h2',{textContent:'Hábito, 28 dias'}),p(`${(n=>n+(n===1?' dia, ':' dias, '))(new Set(ses.map(x=>x.day)).size)}${Math.round(ses.reduce((a,x)=>a+x.spoken,0)/60)} minutos falando. Hábito não é prova de aprendizagem.`),
+    ...aiPanel(),
     h('h2',{textContent:'Seus dados'}),p('Situação: '+store.mode+'.','soft'),h('details',{},h('summary',{textContent:'Ver e copiar tudo'}),ta,row(btn('Copiar',async()=>{try{await navigator.clipboard.writeText(ta.value);cp.textContent='Copiado.'}catch{ta.select();cp.textContent='Selecionei o texto. Copie pelo menu do aparelho.'}})),cp),
     h('details',{},h('summary',{textContent:'Trazer dados de outra versão'}),p('Cole aqui o texto copiado de “Ver e copiar tudo”. Nada é apagado; o que já existe não se repete.'),inp,row(btn('Importar',()=>{try{const n=store.merge(inp.value);progress();alert(n?n+' registros importados.':'Nada novo para importar.')}catch{alert('Não reconheci esse texto. Copie de novo, inteiro.')}}))),
     !self.claude&&h('h2',{textContent:'Teste do Whisper'}),!self.claude&&p('Compara o reconhecedor que roda no aparelho com o do Chrome.'),!self.claude&&h('p',{},h('a',{href:'./whisper.html',textContent:'Abrir o teste',style:'color:var(--hot)'})))}

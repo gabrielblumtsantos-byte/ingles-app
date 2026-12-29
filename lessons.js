@@ -1,6 +1,20 @@
 // Lições: ler e ouvir, entender, notar um ponto, praticar escrevendo, falar.
 // q = [pergunta, [certa, erradas...], explicação]; d = [frase com ___, [certa, erradas...], explicação].
-const L=(id,level,title,items,text,gloss,q,point,ex,d,talk)=>({id,level,title,items,text,gloss,q,point,ex,d,talk});
+const L=(id,level,title,items,text,gloss,q,point,ex,d,talk)=>({id,level,title,items,text,gloss,q,point,ex,d,talk,model:MODEL[id]});
+// Um jeito simples de cumprir a fala de cada lição.
+const MODEL={
+hotel:`Hello. I'd like to change my room, please. It's very noisy. How long does it take?`,
+pharmacy:`Excuse me. I'm looking for a pharmacy because I have a headache. My passport? Sorry, I don't have it with me.`,
+weekend:`On Saturday, I went to the beach with my family. It was nice. I wanted to clean my house, but I didn't have time.`,
+team:`I work with contracts. Clara takes care of the payments. Bruno talks to the suppliers.`,
+contract:`I'm sorry, it isn't ready. We're still waiting for the signature. Let me check with the supplier and get back to you by four.`,
+changes:`I used to live with my parents, and I used to play football every week. Now I live alone. I've worked in finance for seven years.`,
+airport:`I missed my flight because of the traffic. The next one was full, so I slept at the airport. I got home a day late.`,
+plan:`On Monday, we're going to test the new system. I have to finish a report before that. On Friday, I'm going to rest.`,
+sheet:`Hi, Daniel. Could you walk me through this spreadsheet? I don't understand the second tab. I want to make sure the totals are right before Friday.`,
+whatif:`What happens if you don't find another job? If I were you, I'd wait a few months and save some money first.`,
+late:`The files were supposed to arrive on Monday, but nobody sent them. We should have called earlier. Now we confirm everything the day before.`,
+disagree:`I see your point, but I don't agree, because it's risky. I'd rather test it with a small group first. What do you think?`};
 export const LESSONS=[
 L('hotel',1,'No hotel',['would-like','how-long'],
 "Paulo is at a hotel. He is tired. He goes to the desk and says: I'd like to change my room, please. My room is very noisy. The woman says: No problem. We have a quiet room on the third floor. Paulo asks: How long does it take? She says: It takes ten minutes. You can wait here. Would you like some coffee?",
@@ -109,7 +123,7 @@ L('sheet',3,'A planilha do colega',['walk-me','make-sure'],
 [['He explained the problem ___.',['to me','me','for me to'],'Explain algo to alguém.'],
 ['Could you walk me ___ the process?',['through','by','for'],'A expressão é walk someone through something.'],
 ['Let me ___ sure it is correct.',['make','do','have'],'O par é make sure.']],
-'Explique a alguém um processo que você conhece bem, passo a passo.'),
+'Peça a um colega que explique uma planilha confusa e diga o que você quer garantir no fim.'),
 L('whatif',3,'E se der errado?',['what-happens','if-i-were'],
 "My brother wants to leave his job and open a coffee shop. He showed me his plan, and it looked good on paper. What happens if you don't sell enough in the first six months? I asked. He hadn't thought about it. If I were you, I'd wait until I had some savings, I told him. He was annoyed for a week. Then he called and said he was going to keep his job and sell coffee at the weekend market first. If it goes well, he'll open the shop next year.",
 {savings:'economias',annoyed:'irritado',enough:'o bastante',keep:'manter',market:'feira',paper:'on paper: no papel'},
