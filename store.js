@@ -5,11 +5,11 @@ export const today=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].
 const KEY='ingles.diario.v1',read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 export function rebuild(books){
   const seen=new Set(),ev=Object.values(books).flatMap(b=>b.events||[]).filter(e=>!seen.has(e.id)&&seen.add(e.id)).sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:a.id<b.id?-1:1);
-  const items={},s={items,events:ev,cards:[],talks:[],sessions:[]};
+  const items={},s={items,events:ev,cards:[],talks:[],sessions:[],lessons:[]};
   for(const e of ev){
     if(e.type==='add')items[e.item]??=newItem(e.day,{start:e.start});
-    else if(e.type==='try'&&items[e.item]){try{review(items[e.item],e.day,e.level,e.result,'speech',e.context)}catch{}}
-    else if(e.type==='card')s.cards.push(e);else if(e.type==='talk')s.talks.push(e);else if(e.type==='session')s.sessions.push(e)}
+    else if(e.type==='try'&&items[e.item]){try{review(items[e.item],e.day,e.level,e.result,e.modality||'speech',e.context)}catch{}}
+    else if(e.type==='card')s.cards.push(e);else if(e.type==='talk')s.talks.push(e);else if(e.type==='session')s.sessions.push(e);else if(e.type==='lesson')s.lessons.push(e)}
   return s}
 export async function openStore(onChange){
   let dev=read('ingles.aparelho');if(!dev){dev=Math.random().toString(36).slice(2,10);write('ingles.aparelho',dev)}

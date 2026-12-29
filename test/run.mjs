@@ -14,3 +14,26 @@ assert.match(norm('at 8:00 on Monday'),/ at 8 on monday /);assert.match(norm('af
 assert.deepEqual(join(['a b'],'a b c'),['a b c']);
 for(const b of BANK){assert.ok(b.re.test(b.target),b.id);assert.equal(b.s.length,3);for(const o of BANK)if(o!==b)assert.ok(!b.re.test(o.target),b.id+'~'+o.id)}
 console.log('OK',n,'passos iguais ao motor de referência;',TEMPLATES.length*400,'fichas;',BANK.length,'itens');
+// Lições, nivelamento e correção.
+import{LESSONS,PLACEMENT,levelOf,nextLesson}from'../lessons.js';import{RULES,correct,missing}from'../correct.js';
+const ids=new Set(BANK.map(b=>b.id)),used=LESSONS.flatMap(l=>l.items);assert.equal(new Set(used).size,BANK.length);
+for(const b of BANK)assert.ok(b.tip,b.id);
+for(const l of LESSONS){assert.ok(l.items.every(i=>ids.has(i)));const low=l.text.toLowerCase();
+  for(const g of Object.keys(l.gloss))assert.match(low,new RegExp('\\b'+g+'\\b'),l.id+': '+g);
+  for(const i of l.items)assert.ok(BANK.find(b=>b.id===i).re.test(l.text),l.id+' não mostra '+i);
+  for(const[q,o,w]of[...l.q,...l.d]){assert.ok(q&&w);assert.equal(new Set(o).size,3)}
+  assert.deepEqual(correct(l.text),[],l.id);for(const[bad,good]of l.ex)assert.deepEqual(correct(good),[],good);
+  for(const[q,o]of l.d)assert.deepEqual(correct(q.replace('___',o[0]==='(nada)'?'':o[0])),[],q)}
+for(const b of PLACEMENT)assert.equal(b.length,8);
+for(const b of BANK)assert.deepEqual(correct(b.target),[],b.id);
+for(const k of TEMPLATES)for(let i=0;i<200;i++){const c=makeCard(k);assert.deepEqual(correct(c.sample),[],c.sample)}
+const BAD={idade:'I have 30 years old',"people-is":'people is busy','dont-3a':"she don't know",'s-3a':'yes she work here','didnt-passado':"I didn't went",'doesnt-s':"he doesn't has it",'did-pergunta':'did you went there','depend-of':'it depends of you','explain-me':'can you explain me this','said-me':'he said me no','discuss-about':'we discussed about it','arrive-to':'I arrived to the hotel','go-to-home':'I went to home',listen:'I listen music',wait:'I am waiting the contract','want-to':'I want buy a car','want-that':'I want that you come','modal-to':'I must to go','for-verbo':'I came for buy bread',mistake:'I did a mistake',question:'can I make a question','lose-flight':'I lost my flight','pass-time':'I passed the weekend at home','more-er':'it is more better','more-curto':'it is more cheap than that',incontavel:'I need informations','since-tempo':'since 5 years','work-since':'I work here since 2019',agree:"I'm agree",'am-verbo':'I am work at a bank','very-like':'I very like it',ontem:'yesterday I go to work','in-dia':'in monday','all-days':'I run all the days',born:'I born in Brazil',assist:'I assisted a movie',married:'she is married with Paul',prep:'interested on it','there-is':'there is many problems',much:'much people','no-verbo':'I no have time'};
+for(const r of RULES){const c=correct(BAD[r.id]||'').find(x=>x.id===r.id);assert.ok(c&&r.why,'regra não dispara: '+r.id);assert.ok(!/undefined/.test(c.better),r.id+': '+c.better);
+  const fixed=(BAD[r.id]).replace(new RegExp(c.said.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),c.better);assert.ok(!correct(fixed).some(x=>x.id===r.id),fixed);if(process.env.V)console.log(r.id.padEnd(15),BAD[r.id],'->',fixed)}
+// Frases corretas que não podem ser marcadas.
+for(const s of ['Does he go there often?','I have 10 years of experience','Let her know','Did she take the train?','Wait your turn','I would like to go','Can he come tomorrow?','She made him go home',"I didn't have time",'I have two years left','people are nice','What I need is help','we went home early','I need work','He said he was tired','more good news','I waited two hours','I am waiting here','she can go now','I have worked here since May','I had to wait the whole day','he and she have two kids','married with children','I asked a question','I spoke to the people','the people who need it','make sure he knows','I will go to the house of my friend','I listen to music','what did you do yesterday','that is all','he might need it','I arrived in Brazil','I lost my keys','I lost my phone on the train','for example','we need changes','I had some questions'])assert.deepEqual(correct(s),[],s);
+const lv=(...e)=>levelOf(e),P1={type:'level',level:1},ls=(l,s,feel)=>({type:'lesson',level:l,score:s,total:6,feel});
+assert.equal(lv(),null);assert.equal(lv(P1,ls(1,6),ls(1,6)),2);assert.equal(lv(P1,ls(1,6),ls(1,6,'dificil')),1);assert.equal(lv({type:'level',level:2},ls(2,2),ls(2,3)),1);assert.equal(lv(P1,ls(1,0),ls(1,0)),1);
+assert.equal(nextLesson([],2).level,2);assert.equal(nextLesson(LESSONS.map(l=>({type:'lesson',lesson:l.id})),1),null);
+assert.deepEqual(missing('waiting the contract','waiting for the contract').filter(x=>!x[1]).map(x=>x[0]),['for']);
+console.log('OK',LESSONS.length,'lições;',RULES.length,'regras de correção');

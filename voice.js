@@ -2,7 +2,9 @@
 import{join}from'./facts.js';
 const SR=self.SpeechRecognition||self.webkitSpeechRecognition;let active=null;
 export const canListen=!!SR;
-export const say=(t,rate=1)=>new Promise(done=>{if(!self.speechSynthesis)return done(false);speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=rate;const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));u.voice=v.find(x=>/US/i.test(x.lang))||v[0]||null;u.onend=()=>done(true);u.onerror=()=>done(false);speechSynthesis.speak(u);setTimeout(()=>done(false),15000)});
+// Fala frase por frase: textos longos cortam em alguns aparelhos.
+export const say=(t,rate=1)=>new Promise(done=>{if(!self.speechSynthesis)return done(false);speechSynthesis.cancel();const all=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),voice=all.find(x=>/US/i.test(x.lang))||all[0]||null;
+  const parts=t.match(/[^.?!]+[.?!]*/g)||[t];parts.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x.trim());u.lang='en-US';u.rate=rate;u.voice=voice;u.onerror=()=>done(false);if(i===parts.length-1)u.onend=()=>done(true);speechSynthesis.speak(u)});setTimeout(()=>done(false),15000+t.length*90)});
 export const stopAll=()=>{active?.stop();try{speechSynthesis.cancel()}catch{}};
 // Religa o reconhecedor nas pausas, até a pessoa terminar ou o tempo acabar.
 export function listen({max=60,onText}){
