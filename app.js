@@ -29,19 +29,26 @@ const compare=(said,model)=>h('div',{className:'fix'},p('Entendi: '+said,'soft')
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 // Pergunta de escolha. Em teach, explica na hora; no nivelamento, só segue.
 const choice=(head,q,opts,why,{teach=true,audio,above}={})=>wait(next=>{const foot=h('div'),box=h('div',{className:'opt'});let done=false;
-  const pick=(b,o)=>{if(done)return;const ok=o===opts[0];if(!teach){done=true;next(ok);return}done=true;[...box.children].forEach(x=>{if(x.textContent===opts[0])x.classList.add('right');else if(x===b)x.classList.add('wrong')});
+  const pick=(b,o)=>{if(done)return;const ok=o===opts[0];if(!teach){done=true;next(o);return}done=true;[...box.children].forEach(x=>{if(x.textContent===opts[0])x.classList.add('right');else if(x===b)x.classList.add('wrong')});
     foot.replaceChildren(p(ok?'Isso.':'A resposta é: '+opts[0]+'.'),p(why),row(btn('Continuar',()=>next(ok),true)));foot.scrollIntoView({block:'nearest'})};
   box.append(...shuffle(opts).map(o=>{const b=btn(o,()=>pick(b,o));return b}),btn('Não sei',()=>pick(null,null)));
   show(p(head,'soft'),above,h('p',{className:'say',textContent:q}),audio&&row(btn('Ouvir',()=>say(audio),true)),box,foot)});
 
 async function placement(){if(busy)return;busy=true;const mine=token;
   await wait(next=>show(h('h1',{textContent:'Vamos achar o seu ponto de partida'}),p('São de 8 a 16 perguntas rápidas de leitura e escuta. Não precisa falar. Na dúvida, toque em “Não sei”: chutar só atrapalha o resultado.'),row(btn('Começar',next,true))));if(mine!==token)return;
-  let level=1;const scores=[];
-  for(const[k,band]of PLACEMENT.entries()){let ok=0;for(const[i,[q,o,a]]of band.entries()){if(await choice(`Pergunta ${k*8+i+1}`,q,o,'',{teach:false,audio:a||null}))ok++;if(mine!==token)return}
+  let level=1;const scores=[],answers=[];
+  for(const[k,band]of PLACEMENT.entries()){let ok=0;for(const[i,[q,o,a]]of band.entries()){const got=await choice(`Pergunta ${k*8+i+1}`,q,o,'',{teach:false,audio:a||null});if(mine!==token)return;answers.push([k,i,got]);if(got===o[0])ok++}
     scores.push(ok);if(ok<PASS)break;level++}
-  store.add('level',{level,scores});busy=false;
+  store.add('level',{level,scores,answers});busy=false;const lost=answers.length-scores.reduce((a,x)=>a+x,0);
   show(h('h1',{textContent:'Seu ponto de partida'}),p(LEVEL_NAMES[level],'say'),p(`Você acertou ${scores.map(x=>x+' de 8').join(' e depois ')}.`),
-    p('Isso mede leitura e escuta, não a sua fala. É uma estimativa curta, não um certificado. As lições sobem ou descem sozinhas conforme você acerta.','soft'),row(btn('Começar a primeira lição',()=>session(15),true),btn('Hoje não',()=>go('hoje'))))}
+    lost?row(btn(lost>1?`Ver os ${lost} erros`:'Ver o erro',()=>mistakes(answers),true)):null,
+    p('Isso mede leitura e escuta, não a sua fala. É uma estimativa curta, não um certificado. As lições sobem ou descem sozinhas conforme você acerta.','soft'),row(btn('Começar a primeira lição',()=>session(15),!lost),btn('Hoje não',()=>go('hoje'))))}
+
+// Cada erro do nivelamento: o que você marcou, o certo, o porquê e o áudio.
+function mistakes(answers){const bad=answers.filter(([k,i,g])=>g!==PLACEMENT[k][i][1][0]);
+  show(h('h1',{textContent:'O que você errou'}),...bad.map(([k,i,g])=>{const[q,o,a,w]=PLACEMENT[k][i],fill=x=>q.includes('___')?q.replace('___',x):x;
+    return h('div',{className:'fix'},a?h('p',{},'Foi dito: ',h('b',{textContent:a})):q.includes('___')?null:p(q),g?h('p',{},'Você marcou: ',h('s',{textContent:fill(g)})):p('Você marcou: Não sei','soft'),h('p',{},'Certo: ',h('mark',{textContent:fill(o[0])})),p(w,'soft'),(a||q.includes('___'))&&row(btn('Ouvir',()=>say(a||fill(o[0])))))}),
+    p('Fica guardado em Progresso.','soft'),row(btn('Começar a lição',()=>session(15),true),btn('Hoje não',()=>go('hoje'))))}
 
 function home(){
   const s=store.state,lv=levelOf(s.events),d=E.dueItems(s.items,today()).length,done=s.sessions.some(x=>x.day===today()),les=lv&&nextLesson(s.events,lv),week=new Set(s.sessions.filter(x=>x.day>=E.plus(today(),-6)).map(x=>x.day)).size;
@@ -134,7 +141,7 @@ function progress(){
     if(s.cards.length>=12){const r=E.compare(sum(s.cards.slice(0,6)),48,k,48);facts.push(p({up:'Melhorou em relação às seis primeiras.',down:'Caiu em relação às seis primeiras.',inconclusive:'Comparado às seis primeiras: ainda inconclusivo.'}[r.verdict]))}else facts.push(p('A comparação com o início aparece a partir de 12 fichas.','soft'))}
   const inp=h('textarea',{ariaLabel:'Dados para importar'});const ta=h('textarea',{readOnly:true,ariaLabel:'Seus dados',value:JSON.stringify(store.books)}),cp=p('','soft');
   const lv=levelOf(s.events),seen={};[...s.cards,...s.talks].forEach(x=>correct(x.heard||'').forEach(c=>{(seen[c.id]??={n:0,...c}).n++}));const errs=Object.values(seen).sort((a,b)=>b.n-a.n).slice(0,5);
-  show(h('h1',{textContent:'O que já está comprovado'}),h('h2',{textContent:'Seu nível de leitura e escuta'}),p(lv?LEVEL_NAMES[lv]+'.':'Ainda não medido.'),row(btn(lv?'Refazer o nivelamento':'Descobrir meu nível',()=>{go('hoje');placement()})),s.lessons.length?p(`Lições feitas: ${s.lessons.length} de ${LESSONS.length}.`,'soft'):null,
+  show(h('h1',{textContent:'O que já está comprovado'}),h('h2',{textContent:'Seu nível de leitura e escuta'}),p(lv?LEVEL_NAMES[lv]+'.':'Ainda não medido.'),row(btn(lv?'Refazer o nivelamento':'Descobrir meu nível',()=>{go('hoje');placement()})),(l=>l&&l.answers.some(([k,i,g])=>g!==PLACEMENT[k][i][1][0])?row(btn('Ver o que errei no nivelamento',()=>{go('hoje');mistakes(l.answers)})):null)(s.events.filter(e=>e.type==='level'&&e.answers).at(-1)),s.lessons.length?p(`Lições feitas: ${s.lessons.length} de ${LESSONS.length}.`,'soft'):null,
     h('h2',{textContent:'Erros que mais apareceram'}),errs.length?errs.map(x=>h('div',{className:'fix'},h('p',{},h('s',{textContent:x.said}),' → ',h('mark',{textContent:x.better}),x.n>1?` (${x.n} vezes)`:''),p(x.why,'soft'))):p('Nenhum dos tipos que sei reconhecer apareceu nas suas falas gravadas até agora.'),h('h2',{textContent:'Mensagens que chegaram'}),facts,h('h2',{textContent:'Frases por domínio'}),
     items.length?[...Object.entries(names).reverse().map(([l,t])=>bar(t,count(l))),bar('Ainda sem prova',none)]:p('Faça a primeira sessão para começar o mapa.'),
     p('Cada degrau pede duas provas em dias diferentes. “Usa sem aviso” pede 7 dias entre elas.','soft'),
