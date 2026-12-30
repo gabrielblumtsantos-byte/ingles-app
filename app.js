@@ -133,29 +133,35 @@ function spotted(text,shown,context){const t=text.replace(/[’`]/g,"'"),got=[];
   for(const b of BANK)if(b.re.test(t)&&!shown.has(b.id)){if(!store.state.items[b.id])store.add('add',{item:b.id,start:'recall'});store.add('try',{item:b.id,level:'spontaneous',result:'ok',context});shown.add(b.id);got.push(b)}
   return got}
 
-// Depois da fala livre: frases da lição, correção e um exemplo de resposta.
-function feedback(text,theme,model,les){const box=h('div'),rules=()=>fixes(text),used=les?les.items.map(i=>byId[i]).map(b=>[b,b.re.test(text.replace(/[’`]/g,"'"))]):[];
+// Depois da fala livre: a própria fala corrigida primeiro, depois as frases da lição.
+// onBetter recebe a versão corrigida, que vira o modelo da rodada seguinte.
+function feedback(text,theme,model,les,onBetter=()=>{}){const box=h('div'),ex=h('div'),used=les?les.items.map(i=>byId[i]).map(b=>[b,b.re.test(text.replace(/[’`]/g,"'"))]):[];
   const miss=used.filter(x=>!x[1]).map(x=>x[0]),hit=used.filter(x=>x[1]).map(x=>x[0]);
   const parts=[hit.length?p('Você usou da lição: '+hit.map(b=>b.target).join(' ')):'',...(miss.length?[h('h2',{textContent:'Faltou da lição'}),...miss.map(b=>h('div',{className:'fix'},h('p',{},h('mark',{textContent:b.target})),p(b.mean,'soft'),p(b.tip,'soft'),row(btn('Ouvir',()=>say(b.target)))))]:[])];
-  const fallback=note=>box.replaceChildren(...rules(),note?p(note,'soft'):'');
-  if(getKey()){box.append(p('Corrigindo a sua fala…','soft'));aiReview(text,theme,levelOf(store.state.events)).then(a=>{box.replaceChildren(h('h2',{textContent:'O que você quis dizer'}),h('p',{className:'text',textContent:a.melhor}),row(btn('Ouvir',()=>say(a.melhor,.9))),
-      ...(a.erros.length?[h('h2',{textContent:'O que acertar'}),...a.erros.map(x=>h('div',{className:'fix'},h('p',{},h('s',{textContent:x.disse}),' → ',h('mark',{textContent:x.certo})),p(x.porque,'soft')))]:[p('Nenhum erro importante nesta fala.')]),p('Correção feita por IA. Ela pode errar e não conta no seu progresso.','soft'))},e=>fallback(reason(e)))}
-  else fallback(correct(text).length?'':'Para corrigir a frase inteira, ligue a correção por IA em Progresso. É grátis.');
-  return[box,...parts,...(model?[h('h2',{textContent:'Um exemplo de resposta'}),h('p',{className:'text',textContent:model}),row(btn('Ouvir',()=>say(model,.9)))]:[])]}
+  const sample=own=>model&&ex.replaceChildren(own?h('details',{},h('summary',{textContent:'Ver outro exemplo'}),h('p',{className:'text',textContent:model})):h('h2',{textContent:'Um exemplo de outra pessoa'}),own?'':h('p',{className:'text',textContent:model}),own?'':row(btn('Ouvir',()=>say(model,.9))));
+  const meant=()=>{const inp=h('input',{ariaLabel:'O que você quis dizer, em português',placeholder:'Ex.: fui com minha irmã, de moto'}),send=()=>inp.value.trim()&&run(inp.value.trim());inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
+    return h('details',{},h('summary',{textContent:'Não era isso? Diga em português'}),inp,row(btn('Corrigir de novo',send)))};
+  const turnOn=()=>h('details',{},h('summary',{textContent:'Corrigir a minha fala inteira'}),...aiPanel(()=>run(),false));
+  const fallback=note=>box.replaceChildren(...fixes(text),note?p(note,'soft'):'',getKey()?row(btn('Tentar de novo',()=>run())):turnOn());
+  const run=(pt='')=>{box.replaceChildren(p('Corrigindo a sua fala…','soft'));aiReview(text,theme,levelOf(store.state.events),getKey(),pt).then(a=>{onBetter(a.melhor);sample(true);
+      box.replaceChildren(h('h2',{textContent:'A sua fala, corrigida'}),h('div',{className:'fix'},p('Você: '+text,'soft'),h('p',{className:'text'},missing(text,a.melhor).flatMap(([w,ok])=>[ok?w:h('mark',{textContent:w}),' ']))),p('Em destaque, o que mudou.','soft'),row(btn('Ouvir',()=>say(a.melhor,.9))),
+        ...(a.erros.length?[h('h2',{textContent:'O que acertar'}),...a.erros.map(x=>h('div',{className:'fix'},h('p',{},h('s',{textContent:x.disse}),' → ',h('mark',{textContent:x.certo})),p(x.porque,'soft')))]:[p('Nenhum erro importante nesta fala.')]),meant(),p('Correção feita por IA. Ela pode errar e não conta no seu progresso.','soft'))},e=>fallback(reason(e)))};
+  sample(false);getKey()?run():fallback('');
+  return[box,...parts,ex]}
 
 // As primeiras rodadas repetem a mesma mensagem; a última muda um detalhe (twist).
 async function rounds(times,shown,speak,les,twist=false){const topic=les?.talk;
   // Prefere um tema que crie a necessidade de um item já pronto para uso livre, sem avisar.
   const ready=E.dueItems(store.state.items,today()).filter(([k,v])=>v.frontier==='spontaneous'&&!shown.has(k)).map(([k])=>byId[k])[0];
-  const n=store.state.talks.length,theme=topic||(ready?ready.s[n%3]+' Dê detalhes e diga o que vai fazer.':THEMES[n%THEMES.length]),ctx='fala-'+today()+'-'+n,model=les?les.model:ready?ready.target:THEME_MODELS[n%THEMES.length],alt=les?les.twist:ready?[ready.s[(n+1)%3],ready.target]:THEME_TWISTS[n%THEMES.length],easy=levelOf(store.state.events)===1;let prev='';
+  const n=store.state.talks.length,theme=topic||(ready?ready.s[n%3]+' Dê detalhes e diga o que vai fazer.':THEMES[n%THEMES.length]),ctx='fala-'+today()+'-'+n,model=les?les.model:ready?ready.target:THEME_MODELS[n%THEMES.length],alt=les?les.twist:ready?[ready.s[(n+1)%3],ready.target]:THEME_TWISTS[n%THEMES.length],easy=levelOf(store.state.events)===1;let prev='',mine='';
   for(let i=0;i<times.length;i++)await wait(next=>{const foot=h('div'),last=twist&&i===times.length-1,task=last?alt[0]:theme,sample=last?alt[1]:model;
     show(p(times.length>1?`Rodada ${i+1} de ${times.length}`:'Fala livre','soft'),h('h2',{textContent:last?'Agora muda um detalhe':i?'De novo, com menos tempo':'Fale sem preparar'}),p(task,'say'),
       last?p('Use as mesmas frases e troque só o que mudou.'):i?p('Mesma mensagem, menos pausas. Não precisa correr. Escolha um ponto para dizer melhor.'):p('Travou? Diga com outras palavras e siga. Ninguém interrompe.'),
       les&&easy&&!i?[p('Pode usar estas frases:','soft'),h('ul',{},les.items.map(x=>h('li',{textContent:byId[x].target+' — '+byId[x].mean})))]:null,
-      prev&&easy?h('details',{},h('summary',{textContent:last?'Espiar o exemplo anterior':'Espiar o exemplo'}),h('p',{className:'text',textContent:model})):null,
+      prev&&(easy||mine)?h('details',{},h('summary',{textContent:mine?'Espiar a minha fala corrigida':last?'Espiar o exemplo anterior':'Espiar o exemplo'}),h('p',{className:'text',textContent:mine||model})):null,
       prev?h('details',{},h('summary',{textContent:'Ver o que foi transcrito antes'}),p(prev)):null,
       mic('Começar',{max:times[i],timer:true,onDone(r,b){b.disabled=true;speak.s+=r.seconds;prev=r.text;const got=spotted(r.text,shown,ctx);store.add('talk',{round:i+1,seconds:r.seconds,words:r.text.split(/\s+/).length,theme:task,heard:r.text});
-        foot.replaceChildren(...[got.length?p('Você usou sem ninguém pedir: '+got.map(x=>x.target.replace(/[.?]$/,'')).join('; ')+'.'):null,...feedback(r.text,task,sample,les),row(btn(i<times.length-1?'Próxima rodada':'Continuar',next,true))].filter(Boolean))}}),foot,row(btn('Pular',next)))})}
+        foot.replaceChildren(...[got.length?p('Você usou sem ninguém pedir: '+got.map(x=>x.target.replace(/[.?]$/,'')).join('; ')+'.'):null,...feedback(r.text,task,sample,les,t=>{if(!last)mine=t}),row(btn(i<times.length-1?'Próxima rodada':'Continuar',next,true))].filter(Boolean))}}),foot,row(btn('Pular',next)))})}
 
 function factCard(shown,speak){return wait(next=>{
   const n=store.state.cards.length,c=makeCard(TEMPLATES[n%TEMPLATES.length]),ul=h('ul',{},c.facts.map(f=>h('li',{textContent:f.label}))),foot=h('div');
@@ -164,10 +170,10 @@ function factCard(shown,speak){return wait(next=>{
       store.add('card',{kind:c.kind,ok,total:8,missed:c.facts.filter((_,i)=>!got[i]).map(f=>f.label),heard:r.text});[...ul.children].forEach((l,i)=>l.className=got[i]?'ok':'no');
       foot.replaceChildren(p(`Chegaram ${ok} de 8 fatos.`),ok<8?p('O traço significa “não confirmado”: pode ter sido a fala, o reconhecedor ou uma forma que a regra não previu.'):'',...fixes(r.text),h('h2',{textContent:'Uma forma de dizer'}),h('p',{className:'text',textContent:c.sample}),row(btn('Ouvir',()=>say(c.sample,.9)),btn('Continuar',next,true)))}}),foot,row(btn('Pular',next)))})}
 
-function aiPanel(){const on=getKey(),inp=h('input',{type:'password',autocomplete:'off',ariaLabel:'Chave gratuita do Google AI Studio',placeholder:'Cole a chave aqui'}),msg=p('','soft');msg.ariaLive='polite';
-  const save=async()=>{const k=inp.value.trim();if(!k)return;msg.textContent='Testando…';try{const a=await aiReview('I has a dog','Fale do seu animal.',1,k);setKey(k);progress();alert('Funcionou. A IA corrigiu a frase de teste para: '+a.melhor)}catch(e){msg.textContent=reason(e)+(e.message==='limite'?' A chave não foi salva; tente mais tarde.':'')}};
-  return[h('h2',{textContent:'Correção por IA'}),...(on?[p('Ligada neste aparelho. O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele.'),row(btn('Desligar e apagar a chave',()=>{setKey('');progress()}))]:[
-    p('Corrige a fala inteira e explica o porquê. Usa o plano gratuito do Google.'),h('details',{},h('summary',{textContent:'Ligar agora'}),h('ol',{},h('li',{},'Abra o ',h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener',textContent:'Google AI Studio',style:'color:var(--hot)'}),' com a sua conta Google.'),h('li',{textContent:'Crie uma chave e copie. Não ative cobrança nem cadastre cartão.'}),h('li',{textContent:'Cole aqui. Ela fica só neste aparelho.'})),inp,row(btn('Testar e ligar',save,true)),msg,p('O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele. Fale só de situações inventadas.','soft')),])]}
+function aiPanel(done=progress,title=true){const on=getKey(),inp=h('input',{type:'password',autocomplete:'off',ariaLabel:'Chave gratuita do Google AI Studio',placeholder:'Cole a chave aqui'}),msg=p('','soft');msg.ariaLive='polite';
+  const save=async()=>{const k=inp.value.trim();if(!k)return;msg.textContent='Testando…';try{const a=await aiReview('I has a dog','Fale do seu animal.',1,k);setKey(k);done();if(title)alert('Funcionou. A IA corrigiu a frase de teste para: '+a.melhor)}catch(e){msg.textContent=reason(e)+(e.message==='limite'?' A chave não foi salva; tente mais tarde.':'')}};
+  return[title&&h('h2',{textContent:'Correção por IA'}),...(on?[p('Ligada neste aparelho. O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele.'),row(btn('Desligar e apagar a chave',()=>{setKey('');progress()}))]:[
+    p('Corrige a fala inteira e explica o porquê. Usa o plano gratuito do Google.'),h('details',{open:!title},h('summary',{textContent:'Ligar agora'}),h('ol',{},h('li',{},'Abra o ',h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener',textContent:'Google AI Studio',style:'color:var(--hot)'}),' com a sua conta Google.'),h('li',{textContent:'Crie uma chave e copie. Não ative cobrança nem cadastre cartão.'}),h('li',{textContent:'Cole aqui. Ela fica só neste aparelho.'})),inp,row(btn('Testar e ligar',save,true)),msg,p('O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele. Fale só de situações inventadas.','soft')),])]}
 
 // Apagar o dia, para quando outra pessoa usou o aparelho. Dá para desfazer.
 function dayPanel(){if(self.claude)return[];const R=store.removal,c=R.count(today()),old=R.removed,br=d=>d.split('-').reverse().slice(0,2).join('/');
