@@ -11,6 +11,8 @@ R('dont-3a',"\\b(he|she|it) don'?t\\b",(m,p)=>p+" doesn't",'Com he, she e it, o 
 R('s-3a',"(?<!\\b(?:did|does|do|can|could|will|would|should|must|may|might|let|make|if|that|have|has|when|and) )\\b(he|she) (go|have|need|want|work|like|live|know|take|make|get|come|say|think)\\b",(m,p,v)=>p+' '+({go:'goes',have:'has'}[v.toLowerCase()]||v+'s'),'No presente, he e she pedem -s no verbo. É a única pessoa que muda, então é fácil esquecer.'),
 R('didnt-passado',"\\b(didn'?t|did not) (went|had|was|were|got|came|saw|said|took|made|bought|told|knew|thought|arrived|worked|wanted|needed|called|received)\\b",(m,a,v)=>a+' '+BASE[v.toLowerCase()],'O did já carrega o passado. O verbo volta à forma básica: didn’t go.'),
 R('doesnt-s',"\\b(doesn'?t|does not) (has|needs|wants|works|goes|likes|knows|takes|makes)\\b",(m,a,v)=>a+' '+({has:'have',goes:'go'}[v.toLowerCase()]||v.slice(0,-1)),'O doesn’t já leva o -s. O verbo fica na forma básica.'),
+R('dont-passado',"\\b(don'?t|do not|doesn'?t|does not|didn'?t|did not) (haved|goed|maked|taked|buyed|speaked|sended|finded|gived|comed|thinked|knowed|sayed|eated|had|went|came|saw|said|took|made|bought|told|knew|thought|arrived|worked|wanted|needed)\\b",(m,a,v)=>a.replace(/nt$/,"n't")+' '+(INV[v.toLowerCase()]||BASE[v.toLowerCase()]),'Depois de don’t, doesn’t e didn’t o verbo fica sempre na forma básica: don’t have, didn’t have.'),
+R('passado-inventado',"\\b(haved|goed|maked|taked|buyed|speaked|sended|finded|gived|comed|thinked|knowed|sayed|eated)\\b",(m,v)=>IRR[INV[v.toLowerCase()]],'Este verbo é irregular: o passado não leva -ed, é uma palavra própria.'),
 R('did-pergunta',"\\bdid (you|he|she|we|they) (went|had|got|came|saw|said|took|made|bought|told|arrived|received)\\b",(m,p,v)=>`did ${p} ${BASE[v.toLowerCase()]}`,'Na pergunta, o did já indica o passado. O verbo fica na forma básica.'),
 R('depend-of',"\\b(depends?|depended|depending) of\\b",(m,v)=>v+' on','“Depender de” vira depend on. A preposição não se traduz.'),
 R('explain-me',"\\bexplain(ed)? me\\b(?: (this|that|it)\\b)?",(m,e,o)=>`explain${e||''} ${o?o+' ':''}to me`,'“Me explicar” vira explain to me. Explain pede o to antes da pessoa.'),
@@ -48,10 +50,22 @@ R('much',"\\bmuch (people|things|problems|contracts|days|years|companies|documen
 R('no-verbo',"\\bi (no|not) (have|know|want|like|need|understand|remember)\\b",(m,n,v)=>"I don't "+v,'“Não tenho” precisa de auxiliar em inglês: I don’t have.')
 ];
 const BASE={went:'go',had:'have',was:'be',were:'be',got:'get',came:'come',saw:'see',said:'say',took:'take',made:'make',bought:'buy',told:'tell',knew:'know',thought:'think',arrived:'arrive',worked:'work',wanted:'want',needed:'need',called:'call',received:'receive'};
+const INV={haved:'have',goed:'go',maked:'make',taked:'take',buyed:'buy',speaked:'speak',sended:'send',finded:'find',gived:'give',comed:'come',thinked:'think',knowed:'know',sayed:'say',eated:'eat'};
+const IRR={have:'had',go:'went',make:'made',take:'took',buy:'bought',speak:'spoke',send:'sent',find:'found',give:'gave',come:'came',think:'thought',know:'knew',say:'said',eat:'ate'};
 const PAST={...Object.fromEntries(Object.entries(BASE).filter(([k])=>!['was','were'].includes(k)).map(([p,b])=>[b,p])),talk:'talked',speak:'spoke',do:'did',send:'sent'};
 export function correct(text){const t=text.replace(/[’`]/g,"'"),out=[];
   for(const r of RULES){const m=r.re.exec(t);if(m)out.push({id:r.id,said:m[0].trim(),better:r.fix(...m).trim(),why:r.why,at:m.index})}
-  return out.sort((a,b)=>a.at-b.at)}
+  // Um trecho, um apontamento: se duas regras pegam o mesmo lugar, fica a mais longa.
+  out.sort((a,b)=>b.said.length-a.said.length);const keep=[];for(const x of out)if(!keep.some(k=>x.at<k.at+k.said.length&&k.at<x.at+x.said.length))keep.push(x);
+  return keep.sort((a,b)=>a.at-b.at)}
 // Palavras do modelo que não apareceram no que foi dito, para mostrar a diferença.
 export function missing(said,model){const w=s=>s.toLowerCase().replace(/[’`]/g,"'").match(/[a-z0-9']+/g)||[],have=w(said);
   return model.split(' ').map(x=>{const k=w(x)[0],i=have.indexOf(k);if(i>=0)have.splice(i,1);return[x,!k||i>=0]})}
+// Quem digita no celular pula o apóstrofo. Só entram formas que não existem como outra palavra.
+const APO={dont:"don't",doesnt:"doesn't",didnt:"didn't",cant:"can't",isnt:"isn't",arent:"aren't",wasnt:"wasn't",werent:"weren't",wouldnt:"wouldn't",couldnt:"couldn't",shouldnt:"shouldn't",havent:"haven't",hasnt:"hasn't",im:"I'm",ive:"I've",youre:"you're",theyre:"they're",weve:"we've",thats:"that's",whats:"what's"};
+export const apostrophes=t=>t.replace(/[’`]/g,"'").replace(/\bid (like|rather|wait)\b/gi,"I'd $1").replace(/\b[a-z]+\b/gi,(w,i,a)=>a[i-1]==="'"||a[i+w.length]==="'"?w:APO[w.toLowerCase()]||w);
+// Forma única para comparar frases: sem pontuação e sem contração.
+export const expand=t=>t.toLowerCase().replace(/[’`]/g,"'").replace(/can't|cannot/g,'can not').replace(/won't/g,'will not').replace(/n't\b/g,' not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d\b/g,' would').replace(/\b(it|he|she|that|there|what)'s\b/g,'$1 is').replace(/[^a-z0-9 ]+/g,' ').replace(/\bgonna\b/g,'going to').replace(/\s+/g,' ').trim();
+// Confere uma resposta: usou a expressão treinada? A frase inteira é aceita? Há erro conhecido?
+export function judge(text,b,whole=true){const x=expand(text),hit=b.re.test(text.replace(/[’`]/g,"'")),errors=correct(text),same=x===expand(b.target);
+  return{hit,errors,same,right:!errors.length&&(same||whole&&b.also.test(x))}}

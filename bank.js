@@ -1,5 +1,5 @@
 // Itens iniciais: metade trabalho, metade cotidiano. re = formas aceitas do alvo; s = três situações.
-const I=(id,area,target,mean,rx,s)=>({id,area,target,mean,re:new RegExp(rx,'i'),s,tip:TIP[id],cue:CUE[id]});
+const I=(id,area,target,mean,rx,s)=>({id,area,target,mean,re:new RegExp(rx,'i'),s,tip:TIP[id],cue:CUE[id],also:new RegExp('^(?:'+ALSO[id]+')$')});
 // Por que um brasileiro costuma tropeçar em cada uma.
 const TIP={
 'waiting-for':'“Esperar o contrato” não tem preposição. Em inglês, wait sempre pede for antes do que se espera.',
@@ -68,6 +68,40 @@ const CUE={
 'cant-come':'Poder + não, espremidos em uma palavra. O verbo vem colado, sem “to”.',
 'what-time':'Comece por “que hora”, e não esqueça o ajudante antes de “você”.',
 'usually':'“Costumo” não é verbo em inglês: é uma palavra que entra entre o eu e o verbo. Parece “usualmente”.'};
+// Frases inteiras também corretas para a mesma ideia. Comparadas sem contração nem pontuação.
+const ALSO={
+'waiting-for':'we are (still )?(waiting for|awaiting) (the|that|this|our) contract',
+'how-long':'how long (does it|will it|is it going to) take|how much time does it take',
+'walk-me':'(could|can|would) you (please )?(walk me through (it|this|that)|explain (it|this|that) to me( step by step)?|show me step by step|explain (it|this|that) step by step)( please)?',
+'dont-have':'i (do not have|have not got) (it|this|that)( (with me|here|on me|here with me))?',
+'get-back':'(let me|i will|i am going to) (check|look into it|check it|check that) and (i will )?(get back to you|let you know|come back to you)|i will (check and )?get back to you',
+'would-like':'(i would like|i want|i would love|i need) to change my (reservation|booking)( please)?',
+'because-of':'(the )?costs (went up|increased|rose|have increased|have gone up) (because of|due to) the new system',
+'used-to':'i (used to live|lived) (near|close to|around) here',
+'make-sure':'(i want|i would like|i need) to (make sure|ensure|guarantee) (that )?(the|these|those) numbers are (right|correct)',
+'looking-for':'i am (looking|searching) for (a|the) (pharmacy|drugstore)',
+'have-worked':'i have (worked|been working) here since (2019|twenty nineteen)',
+'what-happens':'what (happens|will happen) if i miss the train',
+'went':'i went to my parents (house|home|place)|i went to the house of my parents|i visited my parents',
+'didnt-have':'i (did not have|had no) (enough )?time to (finish|finish it|finish this|complete it)',
+'work-with':'i (work|am working) with (financial|finance) reports',
+'takes-care':'she (takes care of|handles|is responsible for|looks after|manages) (the )?payments',
+'missed':'i (missed|have missed) (my|the) (flight|plane)',
+'going-to':'we (are going to|will) (start|begin) (on )?(monday|next monday)|we are (starting|beginning) on monday',
+'have-to':'i (have to|have got to|need to|must) (finish|complete) (this|it|that) today',
+'if-i-were':'if i (were|was) you i would wait|i would wait if i (were|was) you',
+'supposed':'it (was supposed to (arrive|be here|come|have arrived)|should have arrived) yesterday',
+'should-have':'we should have (checked|verified) (it |this |that )?(earlier|before|sooner)',
+'see-point':'i (see|understand|get) your point but i (do not agree|disagree)( with you)?',
+'would-rather':'(i would rather|i prefer to|i would prefer to) (talk|speak) about (it|this|that) tomorrow',
+'there-are':'there are two (bedrooms|rooms)|it has two (bedrooms|rooms)',
+'is-there':'is there (a|any) (supermarket|grocery store|market) (near here|nearby|around here|close to here|here)',
+'was-late':'i (was|arrived|got) late (for|to) the meeting',
+'where-were':'where were you yesterday|yesterday where were you',
+'can-help':'(can|could|would) you (please )?help me( please)?|please (can|could) you help me',
+'cant-come':'i (can not|am not able to|will not be able to) (come|go|make it|be there) today|today i can not (come|go)',
+'what-time':'(what time|when) do you (start|begin) (work|working)|at what time do you (start|begin) (work|working)',
+'usually':'i (usually|normally|generally) (wake up|get up) at (seven|7)( o clock| am)?|usually i (wake up|get up) at (seven|7)'};
 export const BANK=[
 I('waiting-for','trabalho',"We're still waiting for the contract.",'Ainda estamos esperando o contrato.',"\\b(still )?waiting for\\b",['O fornecedor não mandou os documentos. Avise seu chefe.','Seu pedido no restaurante não chegou. Fale com o garçom.','O banco não respondeu. Explique por que o projeto parou.']),
 I('how-long','cotidiano','How long does it take?','Quanto tempo leva?',"\\bhow long (does|do|did|will|would)\\b.*\\btake\\b",['Pergunte o tempo do aeroporto ao hotel.','Pergunte quanto demora a aprovação de um pagamento.','Pergunte o tempo do conserto do seu celular.']),
