@@ -21,6 +21,7 @@ R('discuss-about',"\\bdiscuss(ed|ing)? about\\b",(m,e)=>'discuss'+(e||''),'Discu
 R('arrive-to',"\\barriv(e|ed|es|ing) (?:to|in) (the (?:airport|hotel|office|station|meeting|restaurant|store)|work|home)\\b",(m,e,l)=>`arriv${e} ${/home/i.test(l)?'':'at '}${l}`,'“Chegar em/ao” vira arrive at para lugares. Com home, sem preposição.'),
 R('go-to-home',"\\b(go|goes|going|went|gone|come|came) (?:to|for) (?:my )?(?:home|house)\\b(?! office)(?! page)",(m,v)=>v+' home','“Ir para casa” é só go home, sem to.'),
 R('listen',"\\blisten(ed|ing|s)? (music|the|a|this|that|him|her|me|you|songs|podcasts)\\b",(m,e,o)=>`listen${e||''} to ${o}`,'“Ouvir música” não tem preposição em português, mas listen pede to.'),
+R('look-for',"\\b(i look|looking) (a|an|the|my|your|his|her) (?!lot|bit|little|mess|way|same|part)",(m,v,o)=>(/^i/i.test(v)?"I'm looking":'looking')+' for '+o,'“Procurar uma farmácia” não tem preposição. Em inglês, look sozinho é olhar; procurar é look for.'),
 R('wait',"\\bwait(ed|ing|s)? (you|him|her|me|them|us|my|his|the|this)\\b(?! (?:turn|hours|whole|entire))",(m,e,o)=>`wait${e||''} for ${o}`,'“Esperar alguém” não tem preposição em português, mas wait pede for.'),
 R('want-to',`\\b(i|we|they|you) (need|want) (${V})\\b`,(m,p,a,v)=>`${p} ${a} to ${v}`,'“Quero fazer” liga direto. Em inglês entra um to entre os verbos: want to do.'),
 R('want-that',"\\b(want|wants|wanted) that (you|he|she|they|we)\\b",(m,v,p)=>`${v} ${({he:'him',she:'her',they:'them',we:'us'})[p.toLowerCase()]||p} to`,'“Quero que você faça” vira I want you to do. Não se usa that.'),
@@ -69,3 +70,11 @@ export const expand=t=>t.toLowerCase().replace(/[’`]/g,"'").replace(/can't|can
 // Confere uma resposta: usou a expressão treinada? A frase inteira é aceita? Há erro conhecido?
 export function judge(text,b,whole=true){const x=expand(text),hit=b.re.test(text.replace(/[’`]/g,"'")),errors=correct(text),same=x===expand(b.target);
   return{hit,errors,same,right:!errors.length&&(same||whole&&b.also.test(x))}}
+// Quase certo: monta o modelo com lacunas no que faltou. stem marca palavra certa na forma errada.
+const stem=(a,b)=>{const n=Math.min(a.length,b.length);return n>=3&&a.slice(0,Math.max(3,n-1))===b.slice(0,Math.max(3,n-1))};
+export function near(text,target){const have=expand(text).split(' '),left=[...have],slots=target.split(' ').map(show=>({show,need:expand(show).split(' ').filter(Boolean)}));
+  const take=w=>{const i=left.indexOf(w);if(i<0)return false;left.splice(i,1);return true};let got=0,all=0;
+  for(const s of slots){s.ok=s.need.map(take)}
+  for(const s of slots){s.form=null;s.need.forEach((w,i)=>{all++;if(s.ok[i]){got++;return}const k=left.findIndex(x=>stem(x,w));if(k>=0){s.form=left.splice(k,1)[0];got+=.5}})}
+  const parts=slots.map(s=>s.ok.every(Boolean)?{t:s.show}:s.form?{t:'('+s.form+')',form:s.form}:{t:s.ok.some(Boolean)?expand(s.show).split(' ').map((w,i)=>s.ok[i]?(w==='i'?'I':w):'___').join(' '):'___'});
+  return{close:got/all>=.5&&parts.some(x=>x.form||x.t.includes('___')),parts}}
