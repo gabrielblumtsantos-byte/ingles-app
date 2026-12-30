@@ -222,7 +222,7 @@ const B=[["I've lived here ___ 2018.",['since','for','from'],0,'2018 é o ponto 
 ['O que você ouviu?',['Ele devia ter me ligado','Ele me ligou','Ele vai me ligar'],'He should have called me.','Should have called é “devia ter ligado”: não ligou. Na fala soa “shudav”.'],['O que você ouviu?',['Eu costumava trabalhar ali','Estou acostumado a trabalhar ali','Quero trabalhar ali'],'I used to work there.','Used to work é hábito que acabou. “Estou acostumado” seria I’m used to working.'],
 ['We ran out of paper, so the printer stopped. O que houve?',['O papel acabou','A impressora correu','O papel rasgou'],0,'Run out of é ficar sem alguma coisa. Não tem a ver com correr.'],['I would have gone if you had told me. O que aconteceu?',['A pessoa não foi','A pessoa foi','A pessoa ainda vai'],0,'Would have gone if… é situação que não aconteceu: teria ido, mas não foi.']];
 export const PLACEMENT=[A,B];export const PASS=6;
-export const LEVEL_NAMES={1:'Base (perto de A1–A2)',2:'Intermediário inicial (perto de A2–B1)',3:'Intermediário (perto de B1–B2)'};
+export const LEVEL_NAMES={1:'Base (perto de A1–A2)',2:'Intermediário inicial (perto de A2–B1)',3:'Intermediário ou acima (B1–B2 em diante)'};
 // O nível se ajusta pelas duas últimas lições feitas nele.
 export function levelOf(events){let lv=null,run=[];
   for(const e of events){if(e.type==='level'){lv=e.level;run=[]}

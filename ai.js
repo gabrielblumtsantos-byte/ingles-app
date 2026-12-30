@@ -3,9 +3,9 @@
 const K='ingles.chave.gemini',BASE='https://generativelanguage.googleapis.com/v1beta/',MODELS=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'];
 export const getKey=()=>{try{return localStorage.getItem(K)||''}catch{return''}};
 export const setKey=v=>{try{v?localStorage.setItem(K,v.trim()):localStorage.removeItem(K)}catch{}};
-async function ask(prompt,key){let last='rede';
-  for(const m of MODELS){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
-    try{const r=await fetch(`${BASE}models/${m}:generateContent`,{method:'POST',signal:c.signal,referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}]})});
+async function ask(prompt,key,extra=[],limit=20000){let last='rede';
+  for(const m of MODELS){const c=new AbortController(),t=setTimeout(()=>c.abort(),limit);
+    try{const r=await fetch(`${BASE}models/${m}:generateContent`,{method:'POST',signal:c.signal,referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt},...extra]}]})});
       if(r.ok){const d=await r.json();return(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('')}
       if([400,401,403].includes(r.status))throw Error('chave');last=r.status===429?'limite':'servico'}
     catch(e){if(e.message==='chave')throw e;if(e.name==='AbortError')last='demora'}finally{clearTimeout(t)}}
@@ -23,3 +23,5 @@ O reconhecedor de voz erra. Repetições e hesitações são normais e não são
 Responda só com JSON, sem comentários:
 {"melhor":"o que ele quis dizer, em inglês natural e simples do nível dele, sem ideias novas","erros":[{"disse":"trecho copiado exatamente da transcrição","certo":"trecho corrigido","porque":"explicação em português, até 25 palavras, dizendo por que um brasileiro confunde"}]}
 No máximo 3 erros, só os que mais atrapalham a compreensão. Se não houver erro claro, use "erros":[].`,key),text)}
+// Transcrição literal: pede para manter os erros, mas a IA ainda pode "consertar" algum.
+export const transcribe=(b64,key=getKey())=>ask('Transcribe this English speech word for word. The speaker is a learner: keep every grammar mistake, repetition and wrong word exactly as spoken. Do not correct, translate or add anything. Reply with the transcript only. If there is no speech, reply [empty].',key,[{inlineData:{mimeType:'audio/wav',data:b64}}],45000);

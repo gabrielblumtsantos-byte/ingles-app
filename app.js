@@ -1,25 +1,34 @@
 import*as E from'./engine.js';import{BANK,THEMES,THEME_MODELS,THEME_TWISTS}from'./bank.js';import{makeCard,check,TEMPLATES}from'./facts.js';import{LESSONS,PLACEMENT,PASS,LEVEL_NAMES,levelOf,nextLesson}from'./lessons.js';import{correct,missing}from'./correct.js';import{getKey,setKey,review as aiReview,reason}from'./ai.js';
-import{openStore,today}from'./store.js';import{listen,say,stopAll,why,canListen}from'./voice.js';
+import{openStore,today}from'./store.js';import{listen,say,stopAll,why,canListen}from'./voice.js';import{record,stopRecord,prepare,canRecord}from'./rec.js';
 const app=document.getElementById('app'),byId=Object.fromEntries(BANK.map(b=>[b.id,b])),pct=x=>Math.round(x*100)+'%';
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
 const btn=(t,fn,go)=>h('button',{textContent:t,onclick:fn,className:go?'go':''}),row=(...b)=>h('div',{className:'row'},b),p=(t,c='')=>h('p',{textContent:t,className:c});
 let store,view='hoje',busy=false,token=0;
 const show=(...k)=>{app.replaceChildren(...k.flat().filter(Boolean));scrollTo(0,0)};
 const nav=()=>{for(const[id,v]of[['tHoje','hoje'],['tProg','progresso']])document.getElementById(id).setAttribute('aria-current',view===v?'page':'false')};
-function go(v){stopAll();token++;busy=false;view=v;nav();v==='hoje'?home():progress()}
+function go(v){stopAll();stopRecord();token++;busy=false;view=v;nav();v==='hoje'?home():progress()}
 document.getElementById('tHoje').onclick=()=>go('hoje');document.getElementById('tProg').onclick=()=>go('progresso');
 // Uma tela que espera a pessoa. Se ela sair da sessão, a espera nunca continua.
 const wait=(build,mine=token)=>new Promise(r=>build(v=>{if(mine===token)r(v)}));
 
+// Qual reconhecedor usar: o do navegador, o Whisper no aparelho ou a IA do Google.
+const VK='ingles.voz';const engine=()=>{let v='';try{v=localStorage.getItem(VK)||''}catch{}if(self.claude||!canRecord)return'navegador';return v==='google'&&!getKey()?'navegador':v||(canListen?'navegador':'whisper')};
+const setEngine=v=>{try{localStorage.setItem(VK,v)}catch{}};
+const ENGINES={navegador:'do navegador',whisper:'Whisper, neste aparelho',google:'IA do Google'};
+// Troca de reconhecedor. O Whisper só vira padrão depois de baixado.
+function engineChoice(done){const now=engine(),msg=p('','soft');msg.ariaLive='polite';if(self.claude||!canRecord)return[p('Este navegador só oferece o reconhecedor padrão.','soft')];
+  const use=v=>{setEngine(v);done()},bw=btn('Whisper (baixa cerca de 75 MB)',async()=>{bw.disabled=true;msg.textContent='Preparando…';try{await prepare((a,b)=>msg.textContent=`Baixando: ${(a/1e6).toFixed(0)} de ${(b/1e6).toFixed(0)} MB`);use('whisper')}catch{bw.disabled=false;msg.textContent='Não consegui preparar o Whisper aqui. Confira a internet ou use outra opção.'}}),
+    bg=btn('IA do Google',()=>{if(getKey())use('google');else msg.textContent='Primeiro ligue a correção por IA em Progresso. A mesma chave serve para a voz.'}),bn=canListen&&btn('Do navegador',()=>use('navegador'));
+  return[p('Whisper: a voz não sai do aparelho; pode ser lento. IA do Google: a gravação vai para o Google, que pode usá-la para melhorar os produtos dele.','soft'),row(now!=='whisper'&&bw,now!=='google'&&bg,now!=='navegador'&&bn),msg].filter(Boolean)}
 // Um bloco de fala: botão, transcrição ao vivo e resultado.
 function mic(label,{max=60,onDone,timer}){
-  const out=h('div',{className:'box',ariaLive:'polite',textContent:'A transcrição aparece aqui.'}),b=btn(label,null,true),clock=h('div',{id:'timer'});let s=null,tick;
-  b.onclick=async()=>{if(s){s.stop();return}b.textContent='Terminei';out.textContent='Ouvindo…';s=listen({max,onText:t=>out.textContent=t});const t0=Date.now();
+  const out=h('div',{className:'box',ariaLive:'polite',textContent:'A transcrição aparece aqui.'}),b=btn(label,null,true),alt=h('div'),clock=h('div',{id:'timer'});let s=null,tick;
+  b.onclick=async()=>{if(s){s.stop();if(tick)clearInterval(tick);b.disabled=true;b.textContent='Um instante…';return}stopAll();alt.replaceChildren();b.textContent='Terminei';out.textContent='Ouvindo…';const eng=engine(),o={max,onText:t=>out.textContent=t};s=eng==='navegador'?listen(o):record(eng,o);const t0=Date.now();
     if(timer)tick=setInterval(()=>clock.textContent=Math.max(0,max-Math.round((Date.now()-t0)/1000))+' s',250);
-    const r=await s.promise;clearInterval(tick);s=null;b.textContent=label;
-    if(r.error||!r.text){out.textContent=why(r.error)||'Nada foi captado. Esta tentativa não conta.';return}
+    const r=await s.promise;clearInterval(tick);s=null;b.textContent=label;b.disabled=false;
+    if(r.error||!r.text){out.textContent=r.message||why(r.error)||'Nada foi captado. Esta tentativa não conta.';alt.replaceChildren(h('details',{},h('summary',{textContent:'Usar outro reconhecedor de voz'}),...engineChoice(()=>{alt.replaceChildren(p('Agora: '+ENGINES[engine()]+'. Fale de novo.','soft'))})));return}
     out.textContent=r.text;onDone(r,b,out)};
-  if(timer)clock.textContent=max+' s';return[timer&&clock,row(b),out]}
+  if(timer)clock.textContent=max+' s';return[timer&&clock,row(b),out,alt]}
 
 // Resposta por escrito, para quando não dá para falar.
 function writer(onDone){const inp=h('input',{autocapitalize:'off',autocomplete:'off',spellcheck:false,ariaLabel:'Sua resposta em inglês',placeholder:'Escreva em inglês'}),send=()=>inp.value.trim()&&onDone({text:inp.value.trim(),seconds:0},ok);
@@ -42,6 +51,7 @@ async function placement(){if(busy)return;busy=true;const mine=token;
   store.add('level',{level,scores,answers});busy=false;const lost=answers.length-scores.reduce((a,x)=>a+x,0);
   show(h('h1',{textContent:'Seu ponto de partida'}),p(LEVEL_NAMES[level],'say'),p(`Você acertou ${scores.map(x=>x+' de 8').join(' e depois ')}.`),
     lost?row(btn(lost>1?`Ver os ${lost} erros`:'Ver o erro',()=>mistakes(answers),true)):null,
+    level===3?p('O teste não mede além daqui. Quem já é fluente também para neste ponto, e as lições podem parecer fáceis.'):null,
     p('Isso mede leitura e escuta, não a sua fala. É uma estimativa curta, não um certificado. As lições sobem ou descem sozinhas conforme você acerta.','soft'),row(btn('Começar a primeira lição',()=>session(15),!lost),btn('Hoje não',()=>go('hoje'))))}
 
 // Cada erro do nivelamento: o que você marcou, o certo, o porquê e o áudio.
@@ -57,8 +67,8 @@ function home(){
     les&&p(`Lição de hoje: ${les.title}. Você lê, entende e pratica antes de falar.`),d?p(`${d} ${d>1?'frases voltam':'frase volta'} para revisão.`):null,
     row(...[5,15,25].map(m=>btn(m+' minutos',()=>session(m),m===15))),
     p(`${week} de 7 dias nesta semana. Em noite ruim, 5 minutos já contam.`,'soft'),
-    !canListen&&p(why('unsupported')),
-    p('Fale só de situações inventadas. O Chrome pode enviar sua voz ao serviço do Google para transcrever.','soft'),h('p',{className:'soft',id:'sync',textContent:'Progresso: '+store.mode+'.'}))}
+    !canListen&&!canRecord&&p(why('unsupported')),
+    p('Fale só de situações inventadas. Para transcrever, o navegador pode enviar sua voz ao Google ou à Apple.','soft'),h('p',{className:'soft',id:'sync',textContent:'Progresso: '+store.mode+'.'}))}
 
 function reader(les){const g=Object.fromEntries(Object.entries(les.gloss)),box=h('p',{className:'text'}),note=p('Toque nas palavras sublinhadas para ver o significado.','soft');
   les.text.split(/(\b[A-Za-z]+\b)/).forEach(w=>{const m=g[w.toLowerCase()];box.append(m?h('button',{className:'w',textContent:w,onclick:()=>{note.textContent=w+' = '+m}}):w)});note.ariaLive='polite';
@@ -166,6 +176,7 @@ function progress(){
     items.length?[...Object.entries(names).reverse().map(([l,t])=>bar(t,count(l))),bar('Ainda sem prova',none)]:p('Faça a primeira sessão para começar o mapa.'),
     p('Cada degrau pede duas provas em dias diferentes. “Usa sem aviso” pede 7 dias entre elas.','soft'),
     h('h2',{textContent:'Hábito, 28 dias'}),p(`${(n=>n+(n===1?' dia, ':' dias, '))(new Set(ses.map(x=>x.day)).size)}${Math.round(ses.reduce((a,x)=>a+x.spoken,0)/60)} minutos falando. Hábito não é prova de aprendizagem.`),
+    h('h2',{textContent:'Reconhecimento de voz'}),p('Agora: '+ENGINES[engine()]+'.'),h('details',{},h('summary',{textContent:'Trocar'}),...engineChoice(progress)),
     ...aiPanel(),
     h('h2',{textContent:'Seus dados'}),p('Situação: '+store.mode+'.','soft'),h('details',{},h('summary',{textContent:'Ver e copiar tudo'}),ta,row(btn('Copiar',async()=>{try{await navigator.clipboard.writeText(ta.value);cp.textContent='Copiado.'}catch{ta.select();cp.textContent='Selecionei o texto. Copie pelo menu do aparelho.'}})),cp),
     h('details',{},h('summary',{textContent:'Trazer dados de outra versão'}),p('Cole aqui o texto copiado de “Ver e copiar tudo”. Nada é apagado; o que já existe não se repete.'),inp,row(btn('Importar',()=>{try{const n=store.merge(inp.value);progress();alert(n?n+' registros importados.':'Nada novo para importar.')}catch{alert('Não reconheci esse texto. Copie de novo, inteiro.')}}))),
