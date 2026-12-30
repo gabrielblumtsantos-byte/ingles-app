@@ -162,6 +162,13 @@ function aiPanel(){const on=getKey(),inp=h('input',{type:'password',autocomplete
   return[h('h2',{textContent:'Correção por IA'}),...(on?[p('Ligada neste aparelho. O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele.'),row(btn('Desligar e apagar a chave',()=>{setKey('');progress()}))]:[
     p('Corrige a fala inteira e explica o porquê. Usa o plano gratuito do Google.'),h('details',{},h('summary',{textContent:'Ligar agora'}),h('ol',{},h('li',{},'Abra o ',h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener',textContent:'Google AI Studio',style:'color:var(--hot)'}),' com a sua conta Google.'),h('li',{textContent:'Crie uma chave e copie. Não ative cobrança nem cadastre cartão.'}),h('li',{textContent:'Cole aqui. Ela fica só neste aparelho.'})),inp,row(btn('Testar e ligar',save,true)),msg,p('O texto das falas livres vai para o Google, que pode usá-lo para melhorar os produtos dele. Fale só de situações inventadas.','soft')),])]}
 
+// Apagar o dia, para quando outra pessoa usou o aparelho. Dá para desfazer.
+function dayPanel(){if(self.claude)return[];const R=store.removal,c=R.count(today()),old=R.removed,br=d=>d.split('-').reverse().slice(0,2).join('/');
+  const what=[[c.lessons,'lição','lições'],[c.tries,'resposta','respostas'],[c.talks,'fala livre','falas livres'],[c.levels,'nivelamento','nivelamentos']].filter(x=>x[0]).map(([n,a,b])=>`${n} ${n>1?b:a}`).join(', ');
+  return[h('details',{},h('summary',{textContent:'Apagar o treino de hoje'}),p(c.total?`Tira tudo o que foi registrado hoje neste aparelho${what?': '+what:''}. Os outros dias ficam.`:'Não há nada registrado hoje.'),
+    c.total?row(btn('Apagar o dia de hoje',()=>{if(!confirm('Apagar tudo o que foi registrado hoje? Os outros dias ficam.'))return;try{R.removeDay(today());progress();alert('Pronto. O treino de hoje foi apagado.')}catch{alert('Não consegui guardar uma cópia de segurança, então não apaguei nada.')}})):null),
+    old?row(btn('Desfazer: trazer de volta o dia '+br(old.day),()=>{R.undoRemove();progress()})):null].filter(Boolean)}
+
 function progress(){
   const s=store.state,names={recall:'Lembra',guided:'Usa quando pedem',spontaneous:'Usa sem aviso'},items=Object.values(s.items),since=E.plus(today(),-27),ses=s.sessions.filter(x=>x.day>=since);
   const count=l=>items.filter(i=>E.proven(i)===l).length,none=items.filter(i=>!['recall','guided','spontaneous'].includes(E.proven(i))).length;
@@ -179,6 +186,7 @@ function progress(){
     h('h2',{textContent:'Reconhecimento de voz'}),p('Agora: '+ENGINES[engine()]+'.'),h('details',{},h('summary',{textContent:'Trocar'}),...engineChoice(progress)),
     ...aiPanel(),
     h('h2',{textContent:'Seus dados'}),p('Situação: '+store.mode+'.','soft'),h('details',{},h('summary',{textContent:'Ver e copiar tudo'}),ta,row(btn('Copiar',async()=>{try{await navigator.clipboard.writeText(ta.value);cp.textContent='Copiado.'}catch{ta.select();cp.textContent='Selecionei o texto. Copie pelo menu do aparelho.'}})),cp),
+    ...dayPanel(),
     h('details',{},h('summary',{textContent:'Trazer dados de outra versão'}),p('Cole aqui o texto copiado de “Ver e copiar tudo”. Nada é apagado; o que já existe não se repete.'),inp,row(btn('Importar',()=>{try{const n=store.merge(inp.value);progress();alert(n?n+' registros importados.':'Nada novo para importar.')}catch{alert('Não reconheci esse texto. Copie de novo, inteiro.')}}))),
     !self.claude&&h('h2',{textContent:'Teste do Whisper'}),!self.claude&&p('Compara o reconhecedor que roda no aparelho com o do Chrome.'),!self.claude&&h('p',{},h('a',{href:'./whisper.html',textContent:'Abrir o teste',style:'color:var(--hot)'})))}
 if(!self.claude&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
