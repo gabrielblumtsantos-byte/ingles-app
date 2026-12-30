@@ -1,6 +1,6 @@
 // Rede primeiro; sem internet, usa a última cópia. A página do Whisper recebe
 // isolamento de origem, que libera vários núcleos do processador.
-const C='ingles-v3',FILES=['./','index.html','app.js','engine.js','facts.js','bank.js','lessons.js','correct.js','ai.js','store.js','voice.js','manifest.webmanifest','icon.svg','whisper.html','whisper-worker.js'];
+const C='ingles-v4',FILES=['./','index.html','app.js','engine.js','facts.js','bank.js','lessons.js','correct.js','ai.js','store.js','voice.js','manifest.webmanifest','icon.svg','whisper.html','whisper-worker.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('ingles-')&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

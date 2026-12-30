@@ -46,3 +46,9 @@ const ok={disse:'how do long',certo:'how long',porque:'x'};
 assert.equal(parse('```json\n'+JSON.stringify({melhor:'Hi',erros:[ok,{disse:'nunca dito',certo:'a',porque:'b'},{disse:'is it',certo:'is it',porque:'b'}]})+'\n```','how do long is it').erros.length,1);
 for(const bad of['','oi','{"melhor":""}','{"melhor":"a"}'])assert.throws(()=>parse(bad,'x'),/formato/);
 console.log('OK modelos de resposta e leitura da IA');
+
+import{THEME_TWISTS}from'../bank.js';assert.equal(THEME_TWISTS.length,THEMES.length);for(const[q,m]of THEME_TWISTS){assert.ok(q);assert.deepEqual(correct(m),[],m)}
+for(const l of LESSONS){assert.equal(l.twist.length,2);assert.notEqual(l.twist[0],l.talk);assert.deepEqual(correct(l.twist[1]),[],l.twist[1]);assert.ok(l.items.some(i=>BANK.find(b=>b.id===i).re.test(l.twist[1])),l.id);
+  const miss=l.items.filter(i=>!BANK.find(b=>b.id===i).re.test(l.twist[1]));if(miss.length)console.log('variação sem',l.id,miss)}
+for(const b of BANK){assert.ok(b.cue?.length>30,b.id);assert.ok(!b.re.test(b.cue),'dica entrega '+b.id)}
+console.log('OK',LESSONS.length,'lições com variação;',BANK.length,'dicas')

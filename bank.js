@@ -1,5 +1,5 @@
 // Itens iniciais: metade trabalho, metade cotidiano. re = formas aceitas do alvo; s = três situações.
-const I=(id,area,target,mean,rx,s)=>({id,area,target,mean,re:new RegExp(rx,'i'),s,tip:TIP[id]});
+const I=(id,area,target,mean,rx,s)=>({id,area,target,mean,re:new RegExp(rx,'i'),s,tip:TIP[id],cue:CUE[id]});
 // Por que um brasileiro costuma tropeçar em cada uma.
 const TIP={
 'waiting-for':'“Esperar o contrato” não tem preposição. Em inglês, wait sempre pede for antes do que se espera.',
@@ -25,7 +25,49 @@ const TIP={
 'supposed':'“Era para ter chegado” não se traduz ao pé da letra. É was supposed to + verbo.',
 'should-have':'“Devíamos ter visto” é should have + particípio. Na fala soa “shudav”.',
 'see-point':'“Entendo seu ponto” com o but na sequência é a forma educada de discordar.',
-'would-rather':'“Prefiro” fazer algo: I’d rather + verbo, sem to.'};
+'would-rather':'“Prefiro” fazer algo: I’d rather + verbo, sem to.',
+'there-are':'“Tem dois quartos” não usa have. Para vários é there are; para um só, there is.',
+'is-there':'Na pergunta o is vem antes: Is there…? Have a supermarket…? não existe.',
+'was-late':'“Cheguei atrasado” vira I was late. É estado, com was, e não com arrive.',
+'where-were':'Com you, o passado de are é were. O verbo vem antes da pessoa: where were you?',
+'can-help':'“Você pode” vira pergunta trocando a ordem: can you. Em português só muda a entonação.',
+'cant-come':'Depois de can’t o verbo vem direto, sem to. E o can’t soa mais forte e longo que o can.',
+'what-time':'“Que horas você começa” esconde o ajudante. Em inglês ele aparece: what time do you start.',
+'usually':'“Costumo acordar” não tem verbo próprio: é I usually wake up, com usually antes do verbo.'};
+// Associação para lembrar antes de tentar. Não entrega a resposta.
+const CUE={
+'waiting-for':'Imagine uma fila. Você não espera “o contrato”, espera POR ele. O verbo termina em -ing, porque a espera ainda está acontecendo.',
+'how-long':'Tempo como uma fita métrica: em inglês se pergunta o quão comprido ele é. E quem “leva” o tempo é o it.',
+'walk-me':'Imagine alguém andando com você pela planilha, de ponta a ponta. O verbo é caminhar.',
+'dont-have':'Mostre as mãos vazias: não tenho ISSO COMIGO. São duas palavrinhas no fim que o português esconde.',
+'get-back':'É como voltar até a pessoa com a resposta na mão. O verbo é aquele curtinho, de três letras, seguido de “de volta”.',
+'would-like':'É o “eu gostaria” do garçom educado. Fica espremido em uma sílaba só, antes de “gostar”.',
+'because-of':'Depois vem uma coisa, não uma frase. Por isso o “porque” ganha uma palavrinha de duas letras no fim.',
+'used-to':'Pense numa foto antiga: era assim, não é mais. O verbo parece “usar” no passado.',
+'make-sure':'Você FAZ a certeza acontecer. O verbo é fazer; a segunda palavra é “certo”.',
+'looking-for':'Você está olhando POR algo. É o verbo olhar com a mesma palavrinha de “esperar por”.',
+'have-worked':'Uma linha que começou em 2019 e chega até hoje. Precisa de um “ter” antes do verbo.',
+'what-happens':'Pense em dominó: o que ACONTECE SE esta peça cair? Tudo no presente.',
+'went':'O passado de “ir” não se parece nada com “ir”. O som lembra a palavra “vento”.',
+'didnt-have':'O passado mora no ajudante, não no verbo. O ajudante vem com “não” grudado.',
+'work-with':'Igual ao português, palavra por palavra. A armadilha é colocar um “am” que não existe.',
+'takes-care':'Ela “toma” o cuidado. E por ser ela, o verbo carrega um -s no bolso.',
+'missed':'Voo não some da mão como uma chave. Use o verbo que também quer dizer sentir falta, no passado.',
+'going-to':'Você já está “indo” em direção ao plano. O verbo ir vem com -ing.',
+'have-to':'“Ter que” é quase igual: ter + uma palavrinha de duas letras + verbo.',
+'if-i-were':'Troque de lugar com a pessoa. O “fosse” é o mesmo verbo de “nós estávamos”.',
+'supposed':'Estava “suposto” a chegar. O combinado era esse, e furou.',
+'should-have':'Três peças: devia + ter + feito. O dedo apontando para o passado.',
+'see-point':'Você VÊ o ponto do outro antes de discordar.',
+'would-rather':'Duas portas, e você escolhe uma. Começa igual ao “eu gostaria”; muda só a segunda palavra, e depois dela o verbo vem direto.',
+'there-are':'Um quarto usa uma forma; dois quartos usam a outra. O verbo “ter” não entra.',
+'is-there':'É a frase “tem um…” virada do avesso: o verbo pula para a frente.',
+'was-late':'Atraso é um estado: você ESTAVA atrasado. Nada de “cheguei”.',
+'where-were':'As duas primeiras palavras são quase gêmeas no som. Uma é “onde”, a outra é “estava”.',
+'can-help':'Vire a frase “você pode” do avesso para virar pergunta.',
+'cant-come':'Poder + não, espremidos em uma palavra. O verbo vem colado, sem “to”.',
+'what-time':'Comece por “que hora”, e não esqueça o ajudante antes de “você”.',
+'usually':'“Costumo” não é verbo em inglês: é uma palavra que entra entre o eu e o verbo. Parece “usualmente”.'};
 export const BANK=[
 I('waiting-for','trabalho',"We're still waiting for the contract.",'Ainda estamos esperando o contrato.',"\\b(still )?waiting for\\b",['O fornecedor não mandou os documentos. Avise seu chefe.','Seu pedido no restaurante não chegou. Fale com o garçom.','O banco não respondeu. Explique por que o projeto parou.']),
 I('how-long','cotidiano','How long does it take?','Quanto tempo leva?',"\\bhow long (does|do|did|will|would)\\b.*\\btake\\b",['Pergunte o tempo do aeroporto ao hotel.','Pergunte quanto demora a aprovação de um pagamento.','Pergunte o tempo do conserto do seu celular.']),
@@ -37,7 +79,7 @@ I('because-of','trabalho','Costs went up because of the new system.','Os custos 
 I('used-to','cotidiano','I used to live near here.','Eu morava perto daqui.',"\\b(i|we|he|she|they|it) used to\\b",['Conte onde você morava antes.','Conte um hábito que você não tem mais.','Conte como sua equipe trabalhava antes do sistema novo.']),
 I('make-sure','trabalho','I want to make sure the numbers are right.','Quero garantir que os números estão certos.',"\\bmake sure\\b",['Diga por que quer revisar o relatório de novo.','Antes de viajar, você confere se fechou a janela. Explique.','Peça a um colega que confirme o envio do arquivo.']),
 I('looking-for','cotidiano',"I'm looking for a pharmacy.",'Estou procurando uma farmácia.',"\\blooking for\\b",['Você precisa de remédio e não conhece o bairro.','Você entra em uma loja atrás de um presente.','Sua área quer contratar um analista. Conte isso.']),
-I('have-worked','trabalho',"I've worked here since 2019.",'Trabalho aqui desde 2019.',"\\b(i've|i have) (worked|been working)\\b",['Diga há quanto tempo você está na área.','Em uma entrevista, conte sua experiência com auditoria.','Conte há quanto tempo cuida desse projeto.']),
+I('have-worked','trabalho',"I've worked here since 2019.",'Trabalho aqui desde 2019.',"\\b(i've|i have|we've|we have|they've|they have|he has|she has) (worked|been working)\\b",['Diga há quanto tempo você está na área.','Em uma entrevista, conte sua experiência com auditoria.','Conte há quanto tempo cuida desse projeto.']),
 I('what-happens','cotidiano','What happens if I miss the train?','O que acontece se eu perder o trem?',"\\bwhat happens if\\b",['Pergunte sobre perder o último trem.','Pergunte sobre perder o prazo da entrega.','Pergunte sobre cancelar a reserva hoje.']),
 I('went','cotidiano',"I went to my parents' house.",'Fui à casa dos meus pais.',"\\bwent to\\b",['Conte aonde você foi no domingo.','Conte aonde você foi depois do trabalho ontem.','Conte sobre uma viagem do ano passado.']),
 I('didnt-have','trabalho',"I didn't have time to finish.",'Não tive tempo de terminar.',"\\b(didn't|did not) have\\b",['O relatório não está pronto. Explique.','Você não jantou ontem. Explique.','Você não respondeu a mensagem de um amigo. Explique.']),
@@ -50,8 +92,18 @@ I('if-i-were','cotidiano',"If I were you, I'd wait.",'Se eu fosse você, esperar
 I('supposed','trabalho','It was supposed to arrive yesterday.','Era para ter chegado ontem.',"\\bsupposed to\\b",['A encomenda está atrasada. Reclame.','O arquivo não chegou. Avise o colega.','Você e um amigo tinham marcado às 8 e ele não veio.']),
 I('should-have','trabalho','We should have checked it earlier.','Devíamos ter verificado antes.',"\\bshould( have|'ve| of) \\w+",['Descobriram um erro no fim do prazo. Comente.','Choveu e ninguém levou guarda-chuva.','O hotel lotou porque vocês demoraram a reservar.']),
 I('see-point','trabalho',"I see your point, but I don't agree.",'Entendo seu ponto, mas não concordo.',"\\bsee your point\\b",['Um colega quer pular uma etapa da revisão.','Um amigo quer viajar de carro à noite.','O fornecedor pede um prazo maior.']),
-I('would-rather','cotidiano',"I'd rather talk about it tomorrow.",'Prefiro falar sobre isso amanhã.',"\\b(i'd|i would|we'd|we would) rather\\b",['Querem discutir um assunto difícil às 19h.','Convidam para um bar; você prefere ficar em casa.','Oferecem reunião por vídeo; você prefere presencial.'])];
+I('would-rather','cotidiano',"I'd rather talk about it tomorrow.",'Prefiro falar sobre isso amanhã.',"\\b(i'd|i would|we'd|we would) rather\\b",['Querem discutir um assunto difícil às 19h.','Convidam para um bar; você prefere ficar em casa.','Oferecem reunião por vídeo; você prefere presencial.']),
+I('there-are','cotidiano','There are two bedrooms.','Tem dois quartos.',"\\bthere are\\b",['Descreva sua casa para quem vai se hospedar.','Diga quantas pessoas trabalham na sua equipe.','Diga o que tem perto do hotel.']),
+I('is-there','cotidiano','Is there a supermarket near here?','Tem um supermercado aqui perto?',"\\bis there (a|an|any)\\b",['Você precisa sacar dinheiro na rua.','Pergunte se há uma sala livre no escritório.','Pergunte se há um ônibus para o centro.']),
+I('was-late','trabalho','I was late for the meeting.','Cheguei atrasado para a reunião.',"\\bi was (\\w+ )?late\\b",['Conte por que perdeu o começo da aula.','Peça desculpas ao amigo que esperou no restaurante.','Explique o que aconteceu ontem de manhã no trabalho.']),
+I('where-were','cotidiano','Where were you yesterday?','Onde você estava ontem?',"\\bwhere were you\\b",['Um amigo sumiu da festa. Pergunte.','Um colega não apareceu na reunião. Pergunte.','Você ligou à noite e ninguém atendeu. Pergunte.']),
+I('can-help','cotidiano','Can you help me, please?','Você pode me ajudar, por favor?',"\\bcan you (please )?help\\b",['Sua mala é pesada demais.','Você não entende uma tela do sistema.','Você está perdido no aeroporto.']),
+I('cant-come','trabalho',"I can't come today.",'Não posso ir hoje.',"\\bi (can't|cannot|can not) (?!my)\\w+",['Você está doente. Avise a equipe.','Um amigo chama para jantar e você tem compromisso.','Você não consegue abrir o arquivo. Avise.']),
+I('what-time','trabalho','What time do you start work?','Que horas você começa a trabalhar?',"\\bwhat time (do|does|did)\\b",['Pergunte a hora em que o museu abre.','Pergunte a hora em que o colega sai.','Pergunte a hora do café da manhã no hotel.']),
+I('usually','cotidiano','I usually wake up at seven.','Costumo acordar às sete.',"\\b(i|we) usually \\w+",['Conte sua manhã de um dia comum.','Conte o que faz no domingo.','Conte como você vai ao trabalho.'])];
 export const THEMES=['Conte como foi a sua semana.','Explique a alguém de fora o que a sua área faz.','Descreva um problema recente em casa e como resolveu.','Conte uma viagem que não saiu como planejado.','Explique por que um projeto atrasou e o que vai fazer.','Compare o seu trabalho de hoje com o de cinco anos atrás.'];
 
 // Uma resposta possível para cada tema, na mesma ordem.
 export const THEME_MODELS=["My week was busy. I worked a lot, and on Wednesday I had dinner with a friend. Today I'm tired, but happy.","My team checks the company's numbers. We compare the reports with the documents. If something is wrong, we find out why.","Last week the kitchen sink broke. There was water on the floor. I called a plumber, and he fixed it in an hour.","We wanted to go to the beach, but it rained every day. We stayed in the hotel and played cards. In the end, it was fun.","The project is late because we didn't get the files on time. I'm going to call the supplier tomorrow and make a new plan.","Five years ago, I did the same thing every day. Now I solve problems and talk to more people. It's harder, but I like it."];
+// Mesma ideia com uma pequena mudança, para a última rodada.
+export const THEME_TWISTS=[["Conte como foi a semana de alguém da sua família.", "My sister's week was busy. She worked a lot, and on Friday she went to a party. Now she is tired."], ["Explique o que outra área da empresa faz.", "The sales team talks to the customers. They explain the prices and prepare the contracts. If a customer has a problem, they call us."], ["Descreva um problema no trabalho e como resolveu.", "Last month the printer stopped. We had a meeting in ten minutes. I sent the files by email, and everyone read them on the phone."], ["Conte uma viagem que saiu melhor que o planejado.", "We wanted to stay for two days, but the town was beautiful. We changed the ticket and stayed for five. In the end, it was the best trip of the year."], ["Explique por que você se atrasou para um encontro e o que vai fazer.", "I'm late because the bus didn't come. I'm going to take a taxi now. I'll be there in twenty minutes."], ["Compare a sua casa de hoje com a de antes.", "Before, I lived in a small apartment. Now I have more space, but the rent is higher. It's quieter, and I like it."]];

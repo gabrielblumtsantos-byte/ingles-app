@@ -1,4 +1,4 @@
-import*as E from'./engine.js';import{BANK,THEMES,THEME_MODELS}from'./bank.js';import{makeCard,check,TEMPLATES}from'./facts.js';import{LESSONS,PLACEMENT,PASS,LEVEL_NAMES,levelOf,nextLesson}from'./lessons.js';import{correct,missing}from'./correct.js';import{getKey,setKey,review as aiReview,reason}from'./ai.js';
+import*as E from'./engine.js';import{BANK,THEMES,THEME_MODELS,THEME_TWISTS}from'./bank.js';import{makeCard,check,TEMPLATES}from'./facts.js';import{LESSONS,PLACEMENT,PASS,LEVEL_NAMES,levelOf,nextLesson}from'./lessons.js';import{correct,missing}from'./correct.js';import{getKey,setKey,review as aiReview,reason}from'./ai.js';
 import{openStore,today}from'./store.js';import{listen,say,stopAll,why,canListen}from'./voice.js';
 const app=document.getElementById('app'),byId=Object.fromEntries(BANK.map(b=>[b.id,b])),pct=x=>Math.round(x*100)+'%';
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
@@ -85,7 +85,7 @@ async function session(min){
   if(learn){if(!await lesson(les,before,shown,speak)||mine!==token)return}
   const back=due.filter(i=>!shown.has(i));
   for(let i=0;i<back.length;i++){await reviewItem(back[i],`Revisão ${i+1} de ${back.length}`,shown,speak);if(mine!==token)return}
-  if(min>5||!learn){await rounds(min===5?[60]:min===15?[60,45]:[90,60,45],shown,speak,learn?les:null);if(mine!==token)return}
+  if(min>5||!learn){await rounds(min===5?[60]:min===15?[60,45,45]:[90,60,45,60],shown,speak,learn?les:null,min>5);if(mine!==token)return}
   const cards=min===25?1:min===15&&(!learn||st.sessions.length%2)?1:0;
   for(let i=0;i<cards;i++){await factCard(shown,speak);if(mine!==token)return}
   store.add('session',{minutes:Math.max(1,Math.round((Date.now()-t0)/6e4)),spoken:speak.s});busy=false;
@@ -106,8 +106,10 @@ function reviewItem(id,head,shown,speak){return wait(next=>{
   const res=mode=>(r,b0)=>{speak.s+=r.seconds;if(closed)return;modality=mode;said=r.text;
       if(b.re.test(r.text.replace(/[’`]/g,"'"))){rec(hinted?'partial':'ok');b0.disabled=true;foot.replaceChildren(p(hinted?'Chegou, com ajuda. Ela volta logo, sem pista.':'Chegou.'),compare(r.text,b.target),...fixes(r.text,2),row(btn('Ouvir modelo',()=>say(b.target)),btn('Continuar',next,true)))}
       else foot.replaceChildren(p('Entendi “'+r.text+'”. Não encontrei a expressão que esta frase treina. Pode ter sido o reconhecedor, ou outra forma correta de dizer.'),row(btn('Dar uma pista',()=>{hinted=true;foot.replaceChildren(p('Começa com: “'+b.target.split(' ').slice(0,2).join(' ')+'…”'),row(btn('Ver resposta e explicação',answer)))}),btn('Ver resposta e explicação',answer)))};
+  // Dica antes de tentar: uma associação, sem entregar a frase. Com ela o acerto não vira prova.
+  const tipBox=h('div'),tipBtn=btn('Quero uma dica',()=>{if(closed)return;hinted=true;tipBox.replaceChildren(h('div',{className:'fix'},p(b.cue),p('Com dica, a frase volta logo para você tentar sem ela.','soft')))});tipBox.append(row(tipBtn),p('Tente lembrar por uns 5 segundos antes de pedir.','soft'));
   show(p(head,'soft'),h('h2',{textContent:level==='recall'?'Diga em inglês':'O que você diria?'}),p(level==='recall'?b.mean:b.s[k],'say'),
-    mic('Falar',{max:30,onDone:res('speech')}),writer(res('text')),foot,row(btn('Não lembro',()=>{if(!closed)answer()})))})}
+    mic('Falar',{max:30,onDone:res('speech')}),writer(res('text')),tipBox,foot,row(btn('Não lembro',()=>{if(!closed)answer()})))})}
 
 // Uso sem aviso: só acerto conta. Expressão mostrada hoje não vale como espontânea.
 function spotted(text,shown,context){const t=text.replace(/[’`]/g,"'"),got=[];
@@ -124,18 +126,19 @@ function feedback(text,theme,model,les){const box=h('div'),rules=()=>fixes(text)
   else fallback(correct(text).length?'':'Para corrigir a frase inteira, ligue a correção por IA em Progresso. É grátis.');
   return[box,...parts,...(model?[h('h2',{textContent:'Um exemplo de resposta'}),h('p',{className:'text',textContent:model}),row(btn('Ouvir',()=>say(model,.9)))]:[])]}
 
-async function rounds(times,shown,speak,les){const topic=les?.talk;
+// As primeiras rodadas repetem a mesma mensagem; a última muda um detalhe (twist).
+async function rounds(times,shown,speak,les,twist=false){const topic=les?.talk;
   // Prefere um tema que crie a necessidade de um item já pronto para uso livre, sem avisar.
   const ready=E.dueItems(store.state.items,today()).filter(([k,v])=>v.frontier==='spontaneous'&&!shown.has(k)).map(([k])=>byId[k])[0];
-  const n=store.state.talks.length,theme=topic||(ready?ready.s[n%3]+' Dê detalhes e diga o que vai fazer.':THEMES[n%THEMES.length]),ctx='fala-'+today()+'-'+n,model=les?les.model:ready?ready.target:THEME_MODELS[n%THEMES.length],easy=levelOf(store.state.events)===1;let prev='';
-  for(let i=0;i<times.length;i++)await wait(next=>{const foot=h('div');
-    show(p(times.length>1?`Rodada ${i+1} de ${times.length}`:'Fala livre','soft'),h('h2',{textContent:i?'De novo, com menos tempo':'Fale sem preparar'}),p(theme,'say'),
-      i?p('Mesma mensagem, menos pausas. Não precisa correr. Escolha um ponto para dizer melhor.'):p('Travou? Diga com outras palavras e siga. Ninguém interrompe.'),
+  const n=store.state.talks.length,theme=topic||(ready?ready.s[n%3]+' Dê detalhes e diga o que vai fazer.':THEMES[n%THEMES.length]),ctx='fala-'+today()+'-'+n,model=les?les.model:ready?ready.target:THEME_MODELS[n%THEMES.length],alt=les?les.twist:ready?[ready.s[(n+1)%3],ready.target]:THEME_TWISTS[n%THEMES.length],easy=levelOf(store.state.events)===1;let prev='';
+  for(let i=0;i<times.length;i++)await wait(next=>{const foot=h('div'),last=twist&&i===times.length-1,task=last?alt[0]:theme,sample=last?alt[1]:model;
+    show(p(times.length>1?`Rodada ${i+1} de ${times.length}`:'Fala livre','soft'),h('h2',{textContent:last?'Agora muda um detalhe':i?'De novo, com menos tempo':'Fale sem preparar'}),p(task,'say'),
+      last?p('Use as mesmas frases e troque só o que mudou.'):i?p('Mesma mensagem, menos pausas. Não precisa correr. Escolha um ponto para dizer melhor.'):p('Travou? Diga com outras palavras e siga. Ninguém interrompe.'),
       les&&easy&&!i?[p('Pode usar estas frases:','soft'),h('ul',{},les.items.map(x=>h('li',{textContent:byId[x].target+' — '+byId[x].mean})))]:null,
-      prev&&easy?h('details',{},h('summary',{textContent:'Espiar o exemplo'}),h('p',{className:'text',textContent:model})):null,
+      prev&&easy?h('details',{},h('summary',{textContent:last?'Espiar o exemplo anterior':'Espiar o exemplo'}),h('p',{className:'text',textContent:model})):null,
       prev?h('details',{},h('summary',{textContent:'Ver o que foi transcrito antes'}),p(prev)):null,
-      mic('Começar',{max:times[i],timer:true,onDone(r,b){b.disabled=true;speak.s+=r.seconds;prev=r.text;const got=spotted(r.text,shown,ctx);store.add('talk',{round:i+1,seconds:r.seconds,words:r.text.split(/\s+/).length,theme,heard:r.text});
-        foot.replaceChildren(...[got.length?p('Você usou sem ninguém pedir: '+got.map(x=>x.target.replace(/[.?]$/,'')).join('; ')+'.'):null,...feedback(r.text,theme,model,les),row(btn(i<times.length-1?'Próxima rodada':'Continuar',next,true))].filter(Boolean))}}),foot,row(btn('Pular',next)))})}
+      mic('Começar',{max:times[i],timer:true,onDone(r,b){b.disabled=true;speak.s+=r.seconds;prev=r.text;const got=spotted(r.text,shown,ctx);store.add('talk',{round:i+1,seconds:r.seconds,words:r.text.split(/\s+/).length,theme:task,heard:r.text});
+        foot.replaceChildren(...[got.length?p('Você usou sem ninguém pedir: '+got.map(x=>x.target.replace(/[.?]$/,'')).join('; ')+'.'):null,...feedback(r.text,task,sample,les),row(btn(i<times.length-1?'Próxima rodada':'Continuar',next,true))].filter(Boolean))}}),foot,row(btn('Pular',next)))})}
 
 function factCard(shown,speak){return wait(next=>{
   const n=store.state.cards.length,c=makeCard(TEMPLATES[n%TEMPLATES.length]),ul=h('ul',{},c.facts.map(f=>h('li',{textContent:f.label}))),foot=h('div');
